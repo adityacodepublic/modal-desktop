@@ -1,6 +1,6 @@
-# Session API v3 Local Flow
+# Session Service Local Flow
 
-This document describes how a local `session-api-v3` node boots, joins the relay network, and serves session endpoints.
+This document describes how a local `session-service` node boots, joins the relay network, and serves session endpoints.
 
 ## 1) Startup Flow (`main.ts`)
 
@@ -159,10 +159,10 @@ This endpoint now supports remote follower sessions through relay fallback.
 
 ## Key Files
 
-- `apps/session-api-v3/main.ts`
-- `apps/session-api-v3/index.ts`
-- `apps/session-api-v3/routes.ts`
-- `apps/session-api-v3/session-service.ts`
-- `apps/session-api-v3/relay-client.ts`
-- `apps/session-api-v3/ws-client.ts`
-- `apps/session-api-v3/identity.ts`
+- `apps/session-service/main.ts`
+- `apps/session-service/index.ts`
+- `apps/session-service/routes.ts`
+- `apps/session-service/session-service.ts`
+- `apps/session-service/relay-client.ts`
+- `apps/session-service/ws-client.ts`
+- `apps/session-service/identity.ts`

@@ -1,7 +1,7 @@
 /**
- * Session API v3 Client
+ * Session Service Client
  *
- * Run: bun run apps/session-api-v3/client.ts
+ * Run: bun run apps/session-service/client.ts
  */
 
 const API_BASE = "http://localhost:3458";
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   console.log("sessions:", await listSessions());
   console.log(
     "local-start:",
-    await startSession("Say hello from api-v3.", { model: "opencode/minimax-m2.5-free" })
+    await startSession("Say hello from session-service.", { model: "opencode/minimax-m2.5-free" })
   );
 }
 
