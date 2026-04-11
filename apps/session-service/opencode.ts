@@ -14,6 +14,21 @@ async function isHealthy(baseUrl: string): Promise<boolean> {
   }
 }
 
+function startOpencodeProcess(): void {
+  const args = ["opencode", "serve", "--hostname", OPENCODE_HOST, "--port", String(OPENCODE_PORT)];
+  const child = Bun.spawn(args, {
+    cwd: PROJECT_ROOT,
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+
+  void child.exited.then(code => {
+    if (code !== 0) {
+      console.warn(`[api-v3] OpenCode server process exited with code ${code}`);
+    }
+  });
+}
+
 export async function ensureOpencodeServer(): Promise<void> {
   if (await isHealthy(OPENCODE_BASE_URL)) {
     console.log("[api-v3] Connected to existing OpenCode server");
@@ -21,14 +36,15 @@ export async function ensureOpencodeServer(): Promise<void> {
   }
 
   console.log(`[api-v3] Starting OpenCode server on ${OPENCODE_HOST}:${OPENCODE_PORT}...`);
-  Bun.spawn(["opencode", "serve", "--hostname", OPENCODE_HOST, "--port", String(OPENCODE_PORT)], {
-    cwd: PROJECT_ROOT,
-    stdout: "ignore",
-    stderr: "ignore",
-  });
+  try {
+    startOpencodeProcess();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to launch opencode serve: ${message}`);
+  }
 
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    await sleep(100);
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    await sleep(250);
     if (await isHealthy(OPENCODE_BASE_URL)) {
       console.log("[api-v3] OpenCode server is ready");
       return;

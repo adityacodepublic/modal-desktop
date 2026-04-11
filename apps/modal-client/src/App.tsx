@@ -1,9 +1,7 @@
 import cn from "classnames";
 import { useEffect, useRef, useState } from "react";
 import { LiveAPIProvider } from "./contexts/LiveAPIContext";
-import ControlTray, {
-  type ControlTrayHandle,
-} from "./components/control-tray/ControlTray";
+import ControlTray, { type ControlTrayHandle } from "./components/control-tray/ControlTray";
 import { LiveClientOptions } from "./lib/live/types";
 import { ChatScreen } from "./components/chat/ChatScreen";
 import { MarkdownBoardPanel } from "./components/chat/MarkdownBoardPanel";
@@ -30,9 +28,7 @@ const apiOptions: LiveClientOptions = {
 function App() {
   // this video reference is used for displaying the active stream, whether that is the webcam or screen capture
   // feel free to style as you see fit
-  const videoRef = useRef<HTMLVideoElement>(
-    null,
-  ) as React.RefObject<HTMLVideoElement>;
+  const videoRef = useRef<HTMLVideoElement>(null) as React.RefObject<HTMLVideoElement>;
   // either the screen capture, the video or null, if null we hide it
   const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
   const [isSnapshotGlowActive, setIsSnapshotGlowActive] = useState(false);
@@ -87,7 +83,7 @@ function App() {
   return (
     <div className="App">
       <LiveAPIProvider options={apiOptions}>
-        <div className="relative h-screen w-full overflow-hidden bg-[#e0ecf46d] ">
+        <div className="relative h-screen w-full overflow-hidden bg-[#e0ecf46d]">
           <div
             aria-hidden="true"
             className={cn("snapshot-glow-overlay", {
@@ -104,12 +100,9 @@ function App() {
                 <div className="flex flex-col items-center pb-20">
                   <ChatScreen />
                   <video
-                    className={cn(
-                      "mt-2 max-h-[fit-content] max-w-[90%] flex-grow rounded-[32px]",
-                      {
-                        hidden: !videoRef.current || !videoStream,
-                      },
-                    )}
+                    className={cn("mt-2 max-h-[fit-content] max-w-[90%] flex-grow rounded-[32px]", {
+                      hidden: !videoRef.current || !videoStream,
+                    })}
                     ref={videoRef}
                     autoPlay
                     playsInline
@@ -117,10 +110,7 @@ function App() {
                 </div>
               </section>
 
-              <MarkdownBoardPanel
-                videoStream={videoStream}
-                controlTrayRef={controlTrayRef}
-              />
+              <MarkdownBoardPanel videoStream={videoStream} controlTrayRef={controlTrayRef} />
             </div>
           </div>
 
