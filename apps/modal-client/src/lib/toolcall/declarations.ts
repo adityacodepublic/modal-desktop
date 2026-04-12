@@ -278,7 +278,7 @@ const coreDeclarations: FunctionDeclaration[] = [
   {
     name: "capture_snapshot",
     description:
-      "Capture a high-quality snapshot of screen or camera feed. Use source 'screen' for a native desktop screenshot, or source 'camera' for capture from the camera feed.",
+      "Capture a high-quality snapshot of screen or camera feed and get its image. Use source 'screen' for a native desktop screenshot, or source 'camera' for capture from the camera feed. Wait for the image to be recieved by you (as it can take a few seconds to reach you) before responding.",
     parameters: {
       type: Type.OBJECT,
       properties: {
