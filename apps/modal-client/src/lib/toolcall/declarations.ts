@@ -1,17 +1,7 @@
 import { type FunctionDeclaration, Type } from "@google/genai";
-import {
-  startSession,
-  listSessions,
-  getSessionUpdates,
-} from "@/lib/toolcall/functions";
-import {
-  bankingDeclarations,
-  bankingFunctionsMap,
-} from "@/lib/toolcall/banking/declarations";
-import {
-  chatCatalog,
-  extractAvailableComponentsBlock,
-} from "@/lib/json-render/chat-catalog";
+import { startSession, listSessions, getSessionUpdates } from "@/lib/toolcall/functions";
+import { bankingDeclarations, bankingFunctionsMap } from "@/lib/toolcall/banking/declarations";
+import { chatCatalog, extractAvailableComponentsBlock } from "@/lib/json-render/chat-catalog";
 import { parseRenderSpec } from "@/lib/json-render/chat-renderer";
 import { useChatStore } from "@/lib/chat/store";
 import { invokeSnapshotHandler } from "@/lib/toolcall/snapshot-runtime";
@@ -52,12 +42,7 @@ const RENDER_UI_DOC = [
 
 function parseRenderUiInput(specJson: string): unknown {
   const parsed = JSON.parse(specJson) as unknown;
-  if (
-    parsed &&
-    typeof parsed === "object" &&
-    !Array.isArray(parsed) &&
-    "spec" in parsed
-  ) {
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "spec" in parsed) {
     return (parsed as { spec: unknown }).spec;
   }
   return parsed;
@@ -86,14 +71,10 @@ const coreFunctionsMap: Record<string, any> = {
       const input = parseRenderUiInput(args.spec_json);
       const parsed = parseRenderSpec(input);
       console.log("[render_ui] received JSON:", args.spec_json);
-      console.log(
-        "[render_ui] parsed result:",
-        JSON.stringify(parsed, null, 2),
-      );
+      console.log("[render_ui] parsed result:", JSON.stringify(parsed, null, 2));
       return parsed;
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Invalid JSON payload.";
+      const message = error instanceof Error ? error.message : "Invalid JSON payload.";
       console.error("[render_ui] invalid JSON", {
         error,
         spec_json: args.spec_json,
@@ -124,10 +105,7 @@ const coreFunctionsMap: Record<string, any> = {
       charCount: state.markdown.length,
     };
   },
-  write_camera_markdown: (args: {
-    markdown: string;
-    mode?: "replace" | "append";
-  }) => {
+  write_camera_markdown: (args: { markdown: string; mode?: "replace" | "append" }) => {
     const mode = args.mode === "append" ? "append" : "replace";
     const store = useChatStore.getState();
     const previous = store.cameraMarkdown.markdown;
@@ -216,8 +194,7 @@ const coreDeclarations: FunctionDeclaration[] = [
       properties: {
         sessionId: {
           type: Type.STRING,
-          description:
-            "Target session ID whose latest state and content should be retrieved.",
+          description: "Target session ID whose latest state and content should be retrieved.",
         },
       },
       required: ["sessionId"],
@@ -247,7 +224,7 @@ const coreDeclarations: FunctionDeclaration[] = [
         spec_json: {
           type: Type.STRING,
           description:
-            'JSON string for UI spec. Recommended form: {"spec":{"root":{"type":"MarkdownCards","props":{"cards":[{"title":"Topic","markdown":"## Notes"}]}}}}. You may also send {"root":{...}} directly.',
+            'JSON string for UI spec. Recommended form: {"spec":{"root":{"type":"MarkdownCards","props":{"cards":[{"title":"Topic","markdown":"## Notes"}]}}}}. You may also send {"root":{...}} directly. \n If a component fails to render then, understand the error, fix the issue and try again. Repeat up to 5-6 attempts with different fixes if needed, Only report failure if all attempts fail, and include the likely cause.',
         },
       },
       required: ["spec_json"],
@@ -286,8 +263,7 @@ const coreDeclarations: FunctionDeclaration[] = [
       properties: {
         markdown: {
           type: Type.STRING,
-          description:
-            "Markdown content to write into the camera markdown document.",
+          description: "Markdown content to write into the camera markdown document.",
         },
         mode: {
           type: Type.STRING,
@@ -318,7 +294,4 @@ const coreDeclarations: FunctionDeclaration[] = [
   },
 ];
 
-export const declaration: FunctionDeclaration[] = [
-  ...coreDeclarations,
-  ...bankingDeclarations,
-];
+export const declaration: FunctionDeclaration[] = [...coreDeclarations, ...bankingDeclarations];
