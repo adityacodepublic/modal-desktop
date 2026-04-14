@@ -1,10 +1,5 @@
-import {
-  AnimatePresence,
-  LayoutGroup,
-  motion,
-  useReducedMotion,
-} from "framer-motion";
-import { Download, Trash2 } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { Download, Network, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -14,11 +9,9 @@ import remarkMath from "remark-math";
 import { RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { ControlTrayHandle } from "@/components/control-tray/ControlTray";
 import { useLiveAPIContext } from "@/contexts/LiveAPIContext";
-import {
-  downloadMarkdownAsPdf,
-  downloadMarkdownAsWord,
-} from "@/lib/chat/markdown-export";
+import { downloadMarkdownAsPdf, downloadMarkdownAsWord } from "@/lib/chat/markdown-export";
 import { useChatStore } from "@/lib/chat/store";
+import NetworkConsoleApp from "@/components/network-console/App.jsx";
 import { EditableMarkdownContent } from "./EditableMarkdownContent";
 
 type MarkdownBoardPanelProps = {
@@ -26,24 +19,17 @@ type MarkdownBoardPanelProps = {
   controlTrayRef: RefObject<ControlTrayHandle | null>;
 };
 
-export function MarkdownBoardPanel({
-  videoStream,
-  controlTrayRef,
-}: MarkdownBoardPanelProps) {
+export function MarkdownBoardPanel({ videoStream, controlTrayRef }: MarkdownBoardPanelProps) {
   const { client, connected } = useLiveAPIContext();
-  const { cards, activeCardId } = useChatStore((state) => state.markdownBoard);
-  const cameraMarkdown = useChatStore((state) => state.cameraMarkdown);
-  const openMarkdownCard = useChatStore((state) => state.openMarkdownCard);
-  const closeMarkdownCard = useChatStore((state) => state.closeMarkdownCard);
-  const removeMarkdownCard = useChatStore((state) => state.removeMarkdownCard);
-  const updateMarkdownCard = useChatStore((state) => state.updateMarkdownCard);
-  const openCameraMarkdown = useChatStore((state) => state.openCameraMarkdown);
-  const closeCameraMarkdown = useChatStore(
-    (state) => state.closeCameraMarkdown,
-  );
-  const updateCameraMarkdown = useChatStore(
-    (state) => state.updateCameraMarkdown,
-  );
+  const { cards, activeCardId } = useChatStore(state => state.markdownBoard);
+  const cameraMarkdown = useChatStore(state => state.cameraMarkdown);
+  const openMarkdownCard = useChatStore(state => state.openMarkdownCard);
+  const closeMarkdownCard = useChatStore(state => state.closeMarkdownCard);
+  const removeMarkdownCard = useChatStore(state => state.removeMarkdownCard);
+  const updateMarkdownCard = useChatStore(state => state.updateMarkdownCard);
+  const openCameraMarkdown = useChatStore(state => state.openCameraMarkdown);
+  const closeCameraMarkdown = useChatStore(state => state.closeCameraMarkdown);
+  const updateCameraMarkdown = useChatStore(state => state.updateCameraMarkdown);
   const shouldReduceMotion = useReducedMotion();
   const cameraVideoRef = useRef<HTMLVideoElement>(null);
   const modalOpenedWebcamRef = useRef(false);
@@ -52,10 +38,11 @@ export function MarkdownBoardPanel({
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isNetworkConsoleOpen, setIsNetworkConsoleOpen] = useState(false);
 
   const activeCard = useMemo(
-    () => cards.find((card) => card.id === activeCardId) ?? null,
-    [cards, activeCardId],
+    () => cards.find(card => card.id === activeCardId) ?? null,
+    [cards, activeCardId]
   );
 
   const handleCloseCard = () => {
@@ -90,7 +77,7 @@ export function MarkdownBoardPanel({
   const handleCloseCameraMarkdown = () => {
     if (connected) {
       client.sendRealtimeText(
-        "camera markdown component is closed by the user. This is only to inform you. Do not acknowledge or reply. or you can reply with 'Now what would you like to do next?'",
+        "camera markdown component is closed by the user. This is only to inform you. Do not acknowledge or reply. or you can reply with 'Now what would you like to do next?'"
       );
     }
     closeCameraMarkdown();
@@ -98,6 +85,14 @@ export function MarkdownBoardPanel({
       controlTrayRef.current?.stopWebcam();
       modalOpenedWebcamRef.current = false;
     }
+  };
+
+  const handleOpenNetworkConsole = () => {
+    setIsNetworkConsoleOpen(true);
+  };
+
+  const handleCloseNetworkConsole = () => {
+    setIsNetworkConsoleOpen(false);
   };
 
   const handleDownloadPdf = async () => {
@@ -154,7 +149,7 @@ export function MarkdownBoardPanel({
       }
 
       client.sendRealtimeText(
-        "camera markdown component is opened by the user dont reply, as this is a system message. This is only to inform you. Use capture_snapshot when the user asks you to inspect what is shown, prefer accurate scanning, and ask for repositioning if needed. Just reply with 'Ready to scan !'.",
+        "camera markdown component is opened by the user dont reply, as this is a system message. This is only to inform you. Use capture_snapshot when the user asks you to inspect what is shown, prefer accurate scanning, and ask for repositioning if needed. Just reply with 'Ready to scan !'."
       );
 
       if (!tray.isWebcamStreaming()) {
@@ -202,6 +197,24 @@ export function MarkdownBoardPanel({
     };
   }, [isExportMenuOpen]);
 
+  useEffect(() => {
+    if (!isNetworkConsoleOpen) {
+      return;
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsNetworkConsoleOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isNetworkConsoleOpen]);
+
   return (
     <motion.section
       layoutScroll
@@ -212,6 +225,14 @@ export function MarkdownBoardPanel({
           <div>
             <h2 className="text-2xl font-semibold text-zinc-900">Card Board</h2>
           </div>
+          <button
+            type="button"
+            onClick={handleOpenNetworkConsole}
+            className="inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-white/90 px-3 py-2 text-xs font-medium uppercase tracking-[0.12em] text-zinc-700 shadow-sm transition hover:border-zinc-400 hover:bg-white"
+          >
+            <Network size={14} />
+            Network Console
+          </button>
         </div>
 
         <LayoutGroup id="markdown-board-cards">
@@ -224,7 +245,7 @@ export function MarkdownBoardPanel({
               onClick={() => {
                 handleOpenCameraMarkdown();
               }}
-              onKeyDown={(event) => {
+              onKeyDown={event => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   handleOpenCameraMarkdown();
@@ -250,7 +271,7 @@ export function MarkdownBoardPanel({
               </div>
             </motion.article>
 
-            {cards.map((card) => {
+            {cards.map(card => {
               const cardLayoutId = `markdown-card-${card.id}`;
               return (
                 <motion.article
@@ -259,14 +280,14 @@ export function MarkdownBoardPanel({
                   transition={{
                     layout: { duration: 0.12, ease: [0.4, 0, 0.2, 1] },
                   }}
-                  onClick={(event) => {
+                  onClick={event => {
                     const target = event.target as HTMLElement;
                     if (target.closest("[data-card-action='delete']")) {
                       return;
                     }
                     openMarkdownCard(card.id);
                   }}
-                  onKeyDown={(event) => {
+                  onKeyDown={event => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
                       openMarkdownCard(card.id);
@@ -283,10 +304,10 @@ export function MarkdownBoardPanel({
                     type="button"
                     data-card-action="delete"
                     aria-label={`Delete ${card.title}`}
-                    onPointerDown={(event) => {
+                    onPointerDown={event => {
                       event.stopPropagation();
                     }}
-                    onClick={(event) => {
+                    onClick={event => {
                       event.preventDefault();
                       event.stopPropagation();
                       removeMarkdownCard(card.id);
@@ -321,10 +342,7 @@ export function MarkdownBoardPanel({
           {cards.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-zinc-300 bg-white/70 px-6 py-8 text-center text-sm text-zinc-500">
               No markdown cards yet. The assistant can add cards using
-              <span className="ml-1 font-semibold text-zinc-700">
-                render_ui
-              </span>
-              .
+              <span className="ml-1 font-semibold text-zinc-700">render_ui</span>.
             </div>
           ) : null}
 
@@ -349,21 +367,15 @@ export function MarkdownBoardPanel({
                 />
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
                   <motion.article
-                    layoutId={
-                      shouldReduceMotion
-                        ? undefined
-                        : `markdown-card-${activeCard.id}`
-                    }
+                    layoutId={shouldReduceMotion ? undefined : `markdown-card-${activeCard.id}`}
                     className="pointer-events-auto max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl"
                     transition={{
                       layout: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
                     }}
-                    onClick={(event) => event.stopPropagation()}
+                    onClick={event => event.stopPropagation()}
                   >
                     <header className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-                      <h3 className="text-lg font-semibold text-zinc-900">
-                        {activeCard.title}
-                      </h3>
+                      <h3 className="text-lg font-semibold text-zinc-900">{activeCard.title}</h3>
                       <div className="flex items-center gap-2">
                         <div className="relative" ref={exportMenuRef}>
                           <button
@@ -371,7 +383,7 @@ export function MarkdownBoardPanel({
                             aria-label="Download options"
                             aria-haspopup="menu"
                             aria-expanded={isExportMenuOpen}
-                            onClick={() => setIsExportMenuOpen((open) => !open)}
+                            onClick={() => setIsExportMenuOpen(open => !open)}
                             className="inline-flex items-center rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
                           >
                             <Download size={14} />
@@ -391,9 +403,7 @@ export function MarkdownBoardPanel({
                                 disabled={isExportingWord}
                                 className="block w-full rounded-md px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:text-zinc-400"
                               >
-                                {isExportingWord
-                                  ? "Preparing DOCX..."
-                                  : "Download DOCX"}
+                                {isExportingWord ? "Preparing DOCX..." : "Download DOCX"}
                               </button>
                               <button
                                 type="button"
@@ -404,9 +414,7 @@ export function MarkdownBoardPanel({
                                 disabled={isExportingPdf}
                                 className="block w-full rounded-md px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:text-zinc-400"
                               >
-                                {isExportingPdf
-                                  ? "Preparing PDF..."
-                                  : "Download PDF"}
+                                {isExportingPdf ? "Preparing PDF..." : "Download PDF"}
                               </button>
                             </div>
                           ) : null}
@@ -429,10 +437,58 @@ export function MarkdownBoardPanel({
                       <EditableMarkdownContent
                         className="markdown-content text-sm leading-6 text-zinc-800"
                         markdown={activeCard.markdown}
-                        onChange={(nextMarkdown) => {
+                        onChange={nextMarkdown => {
                           updateMarkdownCard(activeCard.id, nextMarkdown);
                         }}
                       />
+                    </div>
+                  </motion.article>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+
+          <AnimatePresence initial={false}>
+            {isNetworkConsoleOpen ? (
+              <motion.div
+                key="network-console-overlay"
+                layoutRoot
+                className="fixed inset-0 z-50"
+                initial={{ opacity: 1 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 1 }}
+              >
+                <motion.div
+                  key="network-console-backdrop"
+                  className="absolute inset-0 bg-black/45"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.08, ease: "easeOut" }}
+                  onClick={handleCloseNetworkConsole}
+                />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+                  <motion.article
+                    className="pointer-events-auto max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-2xl bg-[#050505] shadow-2xl"
+                    initial={{ opacity: 0, y: 18, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    onClick={event => event.stopPropagation()}
+                  >
+                    <header className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+                      <h3 className="text-lg font-semibold text-zinc-100">Network Console</h3>
+                      <button
+                        type="button"
+                        onClick={handleCloseNetworkConsole}
+                        className="rounded-md px-2 py-1 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                      >
+                        Close
+                      </button>
+                    </header>
+
+                    <div className="max-h-[calc(88vh-72px)] overflow-y-auto">
+                      <NetworkConsoleApp />
                     </div>
                   </motion.article>
                 </div>
@@ -461,14 +517,12 @@ export function MarkdownBoardPanel({
                 />
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
                   <motion.article
-                    layoutId={
-                      shouldReduceMotion ? undefined : "camera-markdown-card"
-                    }
+                    layoutId={shouldReduceMotion ? undefined : "camera-markdown-card"}
                     className="pointer-events-auto max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-2xl bg-white shadow-2xl"
                     transition={{
                       layout: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
                     }}
-                    onClick={(event) => event.stopPropagation()}
+                    onClick={event => event.stopPropagation()}
                   >
                     <header className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
                       <h3 className="text-lg font-semibold text-zinc-900">
@@ -499,8 +553,8 @@ export function MarkdownBoardPanel({
                             />
                             {!videoStream ? (
                               <div className="absolute inset-0 flex items-center justify-center bg-black/70 p-4 text-center text-sm text-zinc-300">
-                                Starting voice mode and camera. If blocked,
-                                allow camera permissions.
+                                Starting voice mode and camera. If blocked, allow camera
+                                permissions.
                               </div>
                             ) : null}
                           </div>
