@@ -20,3 +20,5 @@ workbox/*
 .venv
 .opencode-router/*
 outputs/
+apps/session-service/manager/*
+apps/session-service/**/manager/node.identity.json
