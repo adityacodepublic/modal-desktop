@@ -207,8 +207,7 @@ export function buildApp(options: {
       return c.json({ success: true, ...result }, 200);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const status =
-        message.includes("maxBytes") || message.includes("safely") ? 400 : 500;
+      const status = message.includes("maxBytes") || message.includes("safely") ? 400 : 500;
       return c.json({ success: false, error: message }, status);
     }
   });
