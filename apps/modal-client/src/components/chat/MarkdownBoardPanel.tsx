@@ -1,5 +1,5 @@
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { Download, Network, Trash2 } from "lucide-react";
+import { Download, MoonStar, Network, SunMedium, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -12,7 +12,21 @@ import { useLiveAPIContext } from "@/contexts/LiveAPIContext";
 import { downloadMarkdownAsPdf, downloadMarkdownAsWord } from "@/lib/chat/markdown-export";
 import { useChatStore } from "@/lib/chat/store";
 import NetworkConsoleApp from "@/components/network-console/App.jsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EditableMarkdownContent } from "./EditableMarkdownContent";
+
+const NETWORK_CONSOLE_THEME_STORAGE_KEY = "network-console-theme-v1";
+
+type NetworkConsoleTheme = "light" | "dark";
+
+const loadNetworkConsoleTheme = (): NetworkConsoleTheme => {
+  if (typeof window === "undefined") {
+    return "light";
+  }
+
+  const rawTheme = window.localStorage.getItem(NETWORK_CONSOLE_THEME_STORAGE_KEY);
+  return rawTheme === "dark" ? "dark" : "light";
+};
 
 type MarkdownBoardPanelProps = {
   videoStream: MediaStream | null;
@@ -39,6 +53,8 @@ export function MarkdownBoardPanel({ videoStream, controlTrayRef }: MarkdownBoar
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isNetworkConsoleOpen, setIsNetworkConsoleOpen] = useState(false);
+  const [networkConsoleTheme, setNetworkConsoleTheme] =
+    useState<NetworkConsoleTheme>(loadNetworkConsoleTheme);
 
   const activeCard = useMemo(
     () => cards.find(card => card.id === activeCardId) ?? null,
@@ -93,6 +109,14 @@ export function MarkdownBoardPanel({ videoStream, controlTrayRef }: MarkdownBoar
 
   const handleCloseNetworkConsole = () => {
     setIsNetworkConsoleOpen(false);
+  };
+
+  const handleToggleNetworkConsoleTheme = () => {
+    setNetworkConsoleTheme(currentTheme => {
+      const nextTheme = currentTheme === "light" ? "dark" : "light";
+      window.localStorage.setItem(NETWORK_CONSOLE_THEME_STORAGE_KEY, nextTheme);
+      return nextTheme;
+    });
   };
 
   const handleDownloadPdf = async () => {
@@ -225,14 +249,19 @@ export function MarkdownBoardPanel({ videoStream, controlTrayRef }: MarkdownBoar
           <div>
             <h2 className="text-2xl font-semibold text-zinc-900">Card Board</h2>
           </div>
-          <button
-            type="button"
-            onClick={handleOpenNetworkConsole}
-            className="inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-white/90 px-3 py-2 text-xs font-medium uppercase tracking-[0.12em] text-zinc-700 shadow-sm transition hover:border-zinc-400 hover:bg-white"
-          >
-            <Network size={14} />
-            Network Console
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={handleOpenNetworkConsole}
+                aria-label="Open Network Console"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-zinc-300 bg-white/90 text-zinc-700 shadow-sm transition hover:border-zinc-400 hover:bg-white"
+              >
+                <Network size={16} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Network Console</TooltipContent>
+          </Tooltip>
         </div>
 
         <LayoutGroup id="markdown-board-cards">
@@ -469,26 +498,73 @@ export function MarkdownBoardPanel({ videoStream, controlTrayRef }: MarkdownBoar
                 />
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
                   <motion.article
-                    className="pointer-events-auto max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-2xl bg-[#050505] shadow-2xl"
+                    className={`pointer-events-auto max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-2xl shadow-2xl ${
+                      networkConsoleTheme === "light"
+                        ? "bg-[#F2F7FA] text-[#0F172A]"
+                        : "bg-[#050505] text-zinc-100"
+                    }`}
                     initial={{ opacity: 0, y: 18, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 12, scale: 0.98 }}
                     transition={{ duration: 0.22, ease: "easeOut" }}
                     onClick={event => event.stopPropagation()}
                   >
-                    <header className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
-                      <h3 className="text-lg font-semibold text-zinc-100">Network Console</h3>
-                      <button
-                        type="button"
-                        onClick={handleCloseNetworkConsole}
-                        className="rounded-md px-2 py-1 text-sm text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                    <header
+                      className={`flex items-center justify-between border-b px-5 py-4 ${
+                        networkConsoleTheme === "light"
+                          ? "border-[#D7E2EA] bg-[#FFFFFF90]"
+                          : "border-zinc-800 bg-[#0b0b0b]"
+                      }`}
+                    >
+                      <h3
+                        className={`text-lg font-semibold ${
+                          networkConsoleTheme === "light" ? "text-[#0F172A]" : "text-zinc-100"
+                        }`}
                       >
-                        Close
-                      </button>
+                        Network Console
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleToggleNetworkConsoleTheme}
+                          aria-label={
+                            networkConsoleTheme === "light"
+                              ? "Switch to dark mode"
+                              : "Switch to light mode"
+                          }
+                          title={
+                            networkConsoleTheme === "light"
+                              ? "Switch to dark mode"
+                              : "Switch to light mode"
+                          }
+                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                            networkConsoleTheme === "light"
+                              ? "border-[#B8C6D1] text-[#0F172A] hover:bg-[#E8F0F5]"
+                              : "border-zinc-700 text-zinc-100 hover:bg-zinc-700"
+                          }`}
+                        >
+                          {networkConsoleTheme === "light" ? (
+                            <MoonStar size={14} />
+                          ) : (
+                            <SunMedium size={14} />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCloseNetworkConsole}
+                          className={`rounded-md px-2 py-1 text-sm transition ${
+                            networkConsoleTheme === "light"
+                              ? "text-[#435066] hover:bg-[#E8F0F5] hover:text-[#0F172A]"
+                              : "text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                          }`}
+                        >
+                          Close
+                        </button>
+                      </div>
                     </header>
 
                     <div className="max-h-[calc(88vh-72px)] overflow-y-auto">
-                      <NetworkConsoleApp />
+                      <NetworkConsoleApp theme={networkConsoleTheme} compact />
                     </div>
                   </motion.article>
                 </div>

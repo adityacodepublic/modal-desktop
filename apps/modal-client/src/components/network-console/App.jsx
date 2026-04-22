@@ -3,7 +3,7 @@ import "./App.css";
 
 const API_BASE = "http://localhost:3458";
 
-function App() {
+function App({ theme = "light", compact = false }) {
   const [leaderCode, setLeaderCode] = useState("");
   const [nodeName, setNodeName] = useState("");
   const [nodes, setNodes] = useState([]);
@@ -108,7 +108,10 @@ function App() {
   const canElectManual = leaderCode.trim().length > 0 && !loading;
 
   return (
-    <div className="network-console-modal">
+    <div
+      className={`network-console-modal ${compact ? " network-console-modal--compact" : ""}`}
+      data-theme={theme}
+    >
       <div className="network-console-modal-root">
         <div className="page">
           <header className="hero">
