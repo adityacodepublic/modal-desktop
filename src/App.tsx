@@ -189,7 +189,9 @@ function App() {
     };
 
     const onScroll = () => {
-      const nextPaneIndex = Math.round(container.scrollLeft / window.innerWidth);
+      const nextPaneIndex = Math.round(
+        container.scrollLeft / window.innerWidth,
+      );
       setActivePaneIndex(Math.max(0, Math.min(2, nextPaneIndex)));
 
       if (paneSnapTimeoutRef.current !== null) {
