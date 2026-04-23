@@ -22,3 +22,4 @@ workbox/*
 outputs/
 apps/session-service/manager/*
 apps/session-service/**/manager/node.identity.json
+apps/desktop-shell/build/*

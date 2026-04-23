@@ -1,18 +1,67 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const DEFAULT_PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const DEFAULT_OPENCODE_HOST = "127.0.0.1";
+const DEFAULT_OPENCODE_PORT = 4096;
+const DEFAULT_RELAY_BASE_URL = "http://127.0.0.1:8787";
 
-export const OPENCODE_HOST = "127.0.0.1";
-export const OPENCODE_PORT = 4096;
-export const OPENCODE_BASE_URL = `http://${OPENCODE_HOST}:${OPENCODE_PORT}`;
+export interface SessionServiceRuntimeOptions {
+  apiPort?: number;
+  relayBaseUrl?: string;
+  nodeName?: string;
+  projectRoot?: string;
+  chatsDir?: string;
+  identityPath?: string;
+  opencodeHost?: string;
+  opencodePort?: number;
+}
 
-export const API_PORT = Number(
-  process.env.SESSION_SERVICE_PORT || process.env.SESSION_API_V3_PORT || "3458"
-);
+export interface SessionServiceRuntimeConfig {
+  apiPort: number;
+  relayBaseUrl: string;
+  nodeName: string;
+  projectRoot: string;
+  chatsDir: string;
+  identityPath: string;
+  opencodeHost: string;
+  opencodePort: number;
+  opencodeBaseUrl: string;
+}
 
-export const CHATS_DIR = join(PROJECT_ROOT, "manager/chats");
-export const NODE_IDENTITY_PATH =
-  process.env.SESSION_SERVICE_IDENTITY_PATH ||
-  process.env.SESSION_API_V3_IDENTITY_PATH ||
-  join(PROJECT_ROOT, "manager/node.identity.json");
+export function resolveRuntimeConfig(
+  options: SessionServiceRuntimeOptions = {}
+): SessionServiceRuntimeConfig {
+  const projectRoot =
+    options.projectRoot || process.env.SESSION_SERVICE_PROJECT_ROOT || DEFAULT_PROJECT_ROOT;
+  const chatsDir =
+    options.chatsDir || process.env.SESSION_SERVICE_CHATS_DIR || join(projectRoot, "manager/chats");
+  const identityPath =
+    options.identityPath ||
+    process.env.SESSION_SERVICE_IDENTITY_PATH ||
+    process.env.SESSION_API_V3_IDENTITY_PATH ||
+    join(projectRoot, "manager/node.identity.json");
+  const apiPort = Number(
+    options.apiPort ||
+      process.env.SESSION_SERVICE_PORT ||
+      process.env.SESSION_API_V3_PORT ||
+      "3458"
+  );
+  const relayBaseUrl =
+    options.relayBaseUrl || process.env.RELAY_BASE_URL || DEFAULT_RELAY_BASE_URL;
+  const nodeName = options.nodeName || process.env.NODE_NAME || `node-${Bun.env.USER || "local"}`;
+  const opencodeHost = options.opencodeHost || DEFAULT_OPENCODE_HOST;
+  const opencodePort = Number(options.opencodePort || DEFAULT_OPENCODE_PORT);
+
+  return {
+    apiPort,
+    relayBaseUrl,
+    nodeName,
+    projectRoot,
+    chatsDir,
+    identityPath,
+    opencodeHost,
+    opencodePort,
+    opencodeBaseUrl: `http://${opencodeHost}:${opencodePort}`,
+  };
+}

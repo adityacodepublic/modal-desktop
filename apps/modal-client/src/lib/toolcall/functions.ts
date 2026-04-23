@@ -1,6 +1,7 @@
-const SESSION_API_BASE =
-  (import.meta.env.VITE_SESSION_API_BASE as string | undefined) ??
-  "http://localhost:3458";
+import { runtimeConfig } from "../runtime-config";
+
+const SESSION_API_BASE = runtimeConfig.SESSION_API_BASE;
+
 
 type StartSessionRequest = {
   sessionId?: string;

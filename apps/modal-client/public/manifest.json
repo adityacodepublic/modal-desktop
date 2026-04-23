@@ -1,10 +1,10 @@
 {
-  "name": "Financial Assistant",
+  "name": "Modal Desktop",
   "short_name": "Modal",
-  "description": "A voice based bank assistant. interact with video, voice, text, and screen page. talk do transactions, check balance and many more just by talking.",
+  "description": "Desktop workspace for voice, screen, camera, and chat workflows.",
   "start_url": "/",
-  "theme_color": "#000000",
-  "background_color": "#ffffff",
+  "theme_color": "#efffe8",
+  "background_color": "#efffe8",
   "display": "standalone",
   "icons": [
     {

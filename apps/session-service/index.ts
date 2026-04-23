@@ -1,31 +1,54 @@
-import { API_PORT, CHATS_DIR, NODE_IDENTITY_PATH, PROJECT_ROOT } from "./config.ts";
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+import {
+  resolveRuntimeConfig,
+  type SessionServiceRuntimeOptions,
+} from "./config.ts";
 import { SessionExporter } from "./exporter.ts";
 import { loadIdentity, saveIdentity } from "./identity.ts";
-import { NODE_NAME, RELAY_BASE_URL } from "./network-config.ts";
 import { ensureOpencodeServer, createClient } from "./opencode.ts";
 import { RelayClient, registerNode } from "./relay-client.ts";
 import { buildApp, buildCommandExecutor } from "./routes.ts";
 import { SessionService } from "./session-service.ts";
 import { startRelaySocket } from "./ws-client.ts";
 
-export async function main(): Promise<void> {
-  await ensureOpencodeServer();
+export interface StartedSessionService {
+  stop(): Promise<void>;
+}
 
-  const existingIdentity = await loadIdentity(NODE_IDENTITY_PATH);
+export async function startSessionServiceServer(
+  options: SessionServiceRuntimeOptions = {}
+): Promise<StartedSessionService> {
+  const config = resolveRuntimeConfig(options);
+
+  // The desktop shell runs the service against a user-scoped workspace.
+  // Ensure those directories exist before spawning child processes with `cwd`.
+  await mkdir(config.projectRoot, { recursive: true });
+  await mkdir(config.chatsDir, { recursive: true });
+  await mkdir(dirname(config.identityPath), { recursive: true });
+
+  await ensureOpencodeServer(config);
+
+  const existingIdentity = await loadIdentity(config.identityPath);
   const registeredIdentity = await registerNode({
-    relayBaseUrl: RELAY_BASE_URL,
-    name: NODE_NAME,
+    relayBaseUrl: config.relayBaseUrl,
+    name: config.nodeName,
     existingCode: existingIdentity?.code,
   });
-  await saveIdentity(NODE_IDENTITY_PATH, registeredIdentity);
+  await saveIdentity(config.identityPath, registeredIdentity);
 
-  const relayClient = new RelayClient(RELAY_BASE_URL, registeredIdentity);
-  const client = createClient();
-  const exporter = new SessionExporter(PROJECT_ROOT, CHATS_DIR);
-  const service = new SessionService(client, exporter);
+  const relayClient = new RelayClient(config.relayBaseUrl, registeredIdentity);
+  const client = createClient(config);
+  const exporter = new SessionExporter(config.projectRoot, config.chatsDir);
+  const service = new SessionService(
+    client,
+    exporter,
+    config.projectRoot,
+    config.opencodeBaseUrl
+  );
   const executeCommand = buildCommandExecutor(service);
 
-  startRelaySocket({
+  const stopRelaySocket = startRelaySocket({
     getWsUrl: () => relayClient.wsUrl,
     nodeId: relayClient.nodeId,
     execute: executeCommand,
@@ -36,12 +59,12 @@ export async function main(): Promise<void> {
     relayClient,
     nodeId: relayClient.nodeId,
     onIdentityUpdated: async identity => {
-      await saveIdentity(NODE_IDENTITY_PATH, identity);
+      await saveIdentity(config.identityPath, identity);
     },
   });
 
-  console.log(`[api-v3] Session API v3 running on http://localhost:${API_PORT}`);
-  console.log(`[api-v3] Relay: ${RELAY_BASE_URL}`);
+  console.log(`[api-v3] Session API v3 running on http://localhost:${config.apiPort}`);
+  console.log(`[api-v3] Relay: ${config.relayBaseUrl}`);
   console.log(`[api-v3] Node ID: ${registeredIdentity.nodeId}`);
   console.log(`[api-v3] Node Code: ${registeredIdentity.code}`);
   console.log("[api-v3] Endpoints:");
@@ -54,8 +77,19 @@ export async function main(): Promise<void> {
   console.log("[api-v3]   GET  /sessions");
   console.log("[api-v3]   GET  /session/:id/updates");
 
-  Bun.serve({
-    port: API_PORT,
+  const server = Bun.serve({
+    port: config.apiPort,
     fetch: app.fetch,
   });
+
+  return {
+    async stop(): Promise<void> {
+      stopRelaySocket();
+      server.stop(true);
+    },
+  };
+}
+
+export async function main(): Promise<void> {
+  await startSessionServiceServer();
 }

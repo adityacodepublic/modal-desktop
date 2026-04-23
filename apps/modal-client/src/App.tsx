@@ -5,6 +5,7 @@ import ControlTray, { type ControlTrayHandle } from "./components/control-tray/C
 import { LiveClientOptions } from "./lib/live/types";
 import { ChatScreen } from "./components/chat/ChatScreen";
 import { MarkdownBoardPanel } from "./components/chat/MarkdownBoardPanel";
+import { runtimeConfig } from "./lib/runtime-config";
 
 // import SidePanel from "./components/side-panel/SidePanel";
 //import { addTransaction, fetchUserBalance, p2pTransfer } from "./lib/toolcall/functions";
@@ -16,9 +17,9 @@ import { MarkdownBoardPanel } from "./components/chat/MarkdownBoardPanel";
 // const host = "generativelanguage.googleapis.com";
 // const uri = `wss://${host}/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent`;
 
-const API_KEY = import.meta.env.VITE_GEMINI_API_KEY as string;
-if (typeof API_KEY !== "string") {
-  throw new Error("set VITE_GEMINI_APIK_KEY in .env");
+const API_KEY = runtimeConfig.GEMINI_API_KEY;
+if (!API_KEY) {
+  throw new Error("Gemini API key not configured. Run the desktop setup or set VITE_GEMINI_API_KEY in .env");
 }
 
 const apiOptions: LiveClientOptions = {

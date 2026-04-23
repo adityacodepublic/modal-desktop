@@ -15,8 +15,9 @@ export function startRelaySocket(options: {
   getWsUrl: () => string;
   nodeId: string;
   execute: CommandExecutor;
-}): void {
+}): () => void {
   let stopped = false;
+  let activeSocket: WebSocket | null = null;
 
   const connect = async (): Promise<void> => {
     while (!stopped) {
@@ -25,6 +26,7 @@ export function startRelaySocket(options: {
 
       try {
         socket = new WebSocket(options.getWsUrl());
+        activeSocket = socket;
 
         await new Promise<void>((resolve, reject) => {
           if (!socket) {
@@ -104,6 +106,9 @@ export function startRelaySocket(options: {
         } catch {
           // Ignore close errors.
         }
+        if (activeSocket === socket) {
+          activeSocket = null;
+        }
       }
 
       if (!stopped) {
@@ -113,4 +118,13 @@ export function startRelaySocket(options: {
   };
 
   void connect();
+
+  return () => {
+    stopped = true;
+    try {
+      activeSocket?.close();
+    } catch {
+      // Ignore close errors during shutdown.
+    }
+  };
 }

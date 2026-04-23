@@ -1,5 +1,4 @@
 import type { SessionExporter } from "./exporter.ts";
-import { OPENCODE_BASE_URL, PROJECT_ROOT } from "./config.ts";
 import type { SessionLifecycle, SessionSummary, StartSessionResponse } from "./types.ts";
 
 type SessionStatusValue = { type: "idle" | "busy" | "retry"; [key: string]: unknown };
@@ -68,13 +67,17 @@ function toModel(model?: string): { providerID: string; modelID: string } | unde
   return { providerID, modelID };
 }
 
-function withDirectory(path: string): string {
+function withDirectory(path: string, projectRoot: string): string {
   const separator = path.includes("?") ? "&" : "?";
-  return `${path}${separator}directory=${encodeURIComponent(PROJECT_ROOT)}`;
+  return `${path}${separator}directory=${encodeURIComponent(projectRoot)}`;
 }
 
-async function fetchOpencodeJSON<T>(path: string): Promise<T> {
-  const response = await fetch(`${OPENCODE_BASE_URL}${withDirectory(path)}`);
+async function fetchOpencodeJSON<T>(
+  opencodeBaseUrl: string,
+  projectRoot: string,
+  path: string
+): Promise<T> {
+  const response = await fetch(`${opencodeBaseUrl}${withDirectory(path, projectRoot)}`);
   const text = await response.text();
   if (!response.ok) {
     throw new Error(text || `${path} failed with status ${response.status}`);
@@ -82,13 +85,20 @@ async function fetchOpencodeJSON<T>(path: string): Promise<T> {
   return text ? (JSON.parse(text) as T) : ({} as T);
 }
 
-async function getSessionStatusMap(): Promise<SessionStatusMap> {
-  return fetchOpencodeJSON<SessionStatusMap>("/session/status");
+async function getSessionStatusMap(
+  opencodeBaseUrl: string,
+  projectRoot: string
+): Promise<SessionStatusMap> {
+  return fetchOpencodeJSON<SessionStatusMap>(opencodeBaseUrl, projectRoot, "/session/status");
 }
 
-async function getSessionDetails(sessionID: string): Promise<SessionDetails | null> {
+async function getSessionDetails(
+  opencodeBaseUrl: string,
+  projectRoot: string,
+  sessionID: string
+): Promise<SessionDetails | null> {
   const response = await fetch(
-    `${OPENCODE_BASE_URL}${withDirectory(`/session/${encodeURIComponent(sessionID)}`)}`
+    `${opencodeBaseUrl}${withDirectory(`/session/${encodeURIComponent(sessionID)}`, projectRoot)}`
   );
 
   if (response.status === 404) {
@@ -145,6 +155,8 @@ function stripToolBlocks(markdown: string): string {
 }
 
 async function sendPromptAsyncRequest(options: {
+  opencodeBaseUrl: string;
+  projectRoot: string;
   sessionID: string;
   prompt: string;
   model?: { providerID: string; modelID: string };
@@ -154,9 +166,9 @@ async function sendPromptAsyncRequest(options: {
   };
   if (options.model) payload.model = options.model;
 
-  const url = `${OPENCODE_BASE_URL}${withDirectory(
+  const url = `${options.opencodeBaseUrl}${withDirectory(
     `/session/${encodeURIComponent(options.sessionID)}/prompt_async`
-  )}`;
+  , options.projectRoot)}`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -172,7 +184,9 @@ async function sendPromptAsyncRequest(options: {
 export class SessionService {
   constructor(
     private readonly client: any,
-    private readonly exporter: SessionExporter
+    private readonly exporter: SessionExporter,
+    private readonly projectRoot: string,
+    private readonly opencodeBaseUrl: string
   ) {}
 
   async startLocalSession(input: SessionStartInput): Promise<StartSessionResponse> {
@@ -181,12 +195,16 @@ export class SessionService {
       return { success: false, error: "prompt is required" };
     }
 
-    const statusMap = await getSessionStatusMap();
+    const statusMap = await getSessionStatusMap(this.opencodeBaseUrl, this.projectRoot);
     let targetSessionId = "";
     let title = "Untitled";
 
     if (input.sessionId) {
-      const existing = await getSessionDetails(input.sessionId);
+      const existing = await getSessionDetails(
+        this.opencodeBaseUrl,
+        this.projectRoot,
+        input.sessionId
+      );
       if (!existing) {
         return { success: false, error: "Session not found" };
       }
@@ -196,7 +214,7 @@ export class SessionService {
       targetSessionId = existing.id;
       title = existing.title;
     } else {
-      const created = unwrap<any>(await this.client.session.create({ directory: PROJECT_ROOT }));
+      const created = unwrap<any>(await this.client.session.create({ directory: this.projectRoot }));
       targetSessionId = String(created.id || "");
       title = String(created.title || "Untitled");
     }
@@ -208,6 +226,8 @@ export class SessionService {
     void (async () => {
       try {
         await sendPromptAsyncRequest({
+          opencodeBaseUrl: this.opencodeBaseUrl,
+          projectRoot: this.projectRoot,
           sessionID: targetSessionId,
           model: toModel(input.model),
           prompt,
@@ -229,11 +249,19 @@ export class SessionService {
   async listLocalSessions(numberOfDaysBefore = 0): Promise<SessionSummary[]> {
     const safeDays = normalizeNumberOfDaysBefore(numberOfDaysBefore);
     const [rawSessions, statusMap] = await Promise.all([
-      fetchOpencodeJSON<Array<{ id: string; title?: string }>>("/session"),
-      getSessionStatusMap(),
+      fetchOpencodeJSON<Array<{ id: string; title?: string }>>(
+        this.opencodeBaseUrl,
+        this.projectRoot,
+        "/session"
+      ),
+      getSessionStatusMap(this.opencodeBaseUrl, this.projectRoot),
     ]);
 
-    const details = await Promise.all(rawSessions.map(session => getSessionDetails(session.id)));
+    const details = await Promise.all(
+      rawSessions.map(session =>
+        getSessionDetails(this.opencodeBaseUrl, this.projectRoot, session.id)
+      )
+    );
     const allowedSessionIds = new Set(
       details
         .filter((detail): detail is SessionDetails => !!detail)
@@ -255,7 +283,7 @@ export class SessionService {
   }
 
   async hasLocalSession(sessionId: string): Promise<boolean> {
-    const session = await getSessionDetails(sessionId);
+    const session = await getSessionDetails(this.opencodeBaseUrl, this.projectRoot, sessionId);
     return !!session;
   }
 
@@ -269,12 +297,12 @@ export class SessionService {
       }
     | { success: false; error: string }
   > {
-    const session = await getSessionDetails(sessionId);
+    const session = await getSessionDetails(this.opencodeBaseUrl, this.projectRoot, sessionId);
     if (!session) {
       return { success: false, error: "Session not found" };
     }
 
-    const statusMap = await getSessionStatusMap();
+    const statusMap = await getSessionStatusMap(this.opencodeBaseUrl, this.projectRoot);
     const status = mapToLifecycle(statusMap, session.id);
     await this.exporter.exportSession(session.id, status, session.title);
     const latestContent = stripToolBlocks(await this.exporter.readLatestTail(session.id, 1200));

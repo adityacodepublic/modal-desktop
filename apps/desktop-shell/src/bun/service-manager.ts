@@ -1,33 +1,12 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
 import {
-  SERVICE_READY_POLL_MS,
-  SERVICE_READY_TIMEOUT_MS,
-  SESSION_SERVICE_BASE_URL,
-  SESSION_SERVICE_PORT,
-} from "../shared/env";
+  startSessionServiceServer,
+  type StartedSessionService,
+} from "../../../session-service/index.ts";
+import { type SessionServiceRuntimeOptions } from "../../../session-service/config.ts";
+import { SERVICE_READY_POLL_MS, SERVICE_READY_TIMEOUT_MS, SESSION_SERVICE_BASE_URL } from "../shared/env";
 
-let serviceProcess: ChildProcess | null = null;
-
-function findWorkspaceRoot(): string {
-  const markerSegments = ["apps", "session-service", "main.ts"];
-  let cursor = resolve(process.cwd());
-
-  while (true) {
-    if (existsSync(join(cursor, ...markerSegments))) {
-      return cursor;
-    }
-
-    const parent = dirname(cursor);
-    if (parent === cursor) {
-      break;
-    }
-    cursor = parent;
-  }
-
-  throw new Error("Could not resolve workspace root containing apps/session-service/main.ts");
-}
+let serviceRuntime: StartedSessionService | null = null;
+let startupPromise: Promise<void> | null = null;
 
 async function waitForServiceReady(): Promise<void> {
   const startedAt = Date.now();
@@ -46,35 +25,51 @@ async function waitForServiceReady(): Promise<void> {
   throw new Error(`session-service did not become ready in ${SERVICE_READY_TIMEOUT_MS}ms`);
 }
 
-export async function startSessionService(): Promise<void> {
-  if (serviceProcess && !serviceProcess.killed) {
+/**
+ * Start the bundled session-service in-process.
+ */
+export async function startSessionService(
+  options: SessionServiceRuntimeOptions & { extraEnv?: Record<string, string> }
+): Promise<void> {
+  if (serviceRuntime) {
+    return;
+  }
+  if (startupPromise) {
+    await startupPromise;
     return;
   }
 
-  const workspaceRoot = findWorkspaceRoot();
-  const sessionServiceDir = join(workspaceRoot, "apps", "session-service");
-  serviceProcess = spawn("bun", ["run", "main.ts"], {
-    cwd: sessionServiceDir,
-    env: {
-      ...process.env,
-      SESSION_SERVICE_PORT: String(SESSION_SERVICE_PORT),
-    },
-    stdio: "inherit",
-  });
+  startupPromise = (async () => {
+    if (options.extraEnv) {
+      Object.assign(process.env, options.extraEnv);
+    }
 
-  serviceProcess.on("exit", code => {
-    console.log(`[desktop-shell] session-service exited with code ${code ?? "null"}`);
-    serviceProcess = null;
-  });
+    try {
+      serviceRuntime = await startSessionServiceServer(options);
+      await waitForServiceReady();
+      console.log(`[desktop-shell] session-service ready at ${SESSION_SERVICE_BASE_URL}`);
+    } catch (error) {
+      if (serviceRuntime) {
+        await serviceRuntime.stop();
+        serviceRuntime = null;
+      }
+      throw error;
+    }
+  })();
 
-  await waitForServiceReady();
-  console.log(`[desktop-shell] session-service ready at ${SESSION_SERVICE_BASE_URL}`);
+  try {
+    await startupPromise;
+  } finally {
+    startupPromise = null;
+  }
 }
 
-export function stopSessionService(): void {
-  if (!serviceProcess || serviceProcess.killed) {
+export async function stopSessionService(): Promise<void> {
+  if (!serviceRuntime) {
     return;
   }
 
-  serviceProcess.kill("SIGTERM");
+  const runtime = serviceRuntime;
+  serviceRuntime = null;
+  await runtime.stop();
 }

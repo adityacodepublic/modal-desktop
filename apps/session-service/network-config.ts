@@ -1,2 +1,9 @@
-export const RELAY_BASE_URL = process.env.RELAY_BASE_URL || "http://127.0.0.1:8787";
-export const NODE_NAME = process.env.NODE_NAME || `node-${Bun.env.USER || "local"}`;
+import { resolveRuntimeConfig, type SessionServiceRuntimeOptions } from "./config.ts";
+
+export function getRelayBaseUrl(options?: SessionServiceRuntimeOptions): string {
+  return resolveRuntimeConfig(options).relayBaseUrl;
+}
+
+export function getNodeName(options?: SessionServiceRuntimeOptions): string {
+  return resolveRuntimeConfig(options).nodeName;
+}

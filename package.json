@@ -19,6 +19,8 @@
     "preview:modal-client": "bun run --cwd apps/modal-client preview",
     "test:session-service": "bun run --cwd apps/session-service client.ts",
     "session-relay:deploy": "bun run --cwd apps/session-relay deploy",
+    "build:installer": "bun run build:modal-client && bun run --cwd apps/desktop-shell build:stable",
+    "build:installer:canary": "bun run build:modal-client && bun run --cwd apps/desktop-shell build:canary",
     "format": "prettier --write .",
     "format:files": "prettier --write",
     "format:check": "prettier --check ."

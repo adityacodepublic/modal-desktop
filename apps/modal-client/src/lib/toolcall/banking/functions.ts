@@ -1,7 +1,8 @@
 import axios from "axios";
+import { runtimeConfig } from "../../runtime-config";
 
-const SUPABASE_URL = import.meta.env.VITE_HOST_URL as string;
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+const SUPABASE_URL = runtimeConfig.HOST_URL;
+const SUPABASE_ANON_KEY = runtimeConfig.SUPABASE_ANON_KEY;
 
 export const fetchDebit = async (userId: number) => {
   try {

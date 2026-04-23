@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modal Desktop — Setup</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="setup-container">
+    <!-- Header / Branding -->
+    <header class="setup-header" style="-webkit-app-region: drag;">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <img src="logo.png" alt="Modal Desktop logo" />
+        </div>
+        <div class="logo-text">
+          <h1>Modal Desktop</h1>
+          <p class="subtitle">First-time setup</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Setup Steps -->
+    <section id="setup-steps" class="setup-steps">
+      <div class="step" id="step-bun" data-status="pending">
+        <div class="step-indicator">
+          <div class="spinner"></div>
+          <svg class="icon-check" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4 10L8 14L16 6" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-error" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M6 6L14 14M14 6L6 14" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div class="dot"></div>
+        </div>
+        <div class="step-content">
+          <span class="step-label">Checking Bun runtime...</span>
+          <span class="step-detail"></span>
+        </div>
+      </div>
+
+      <div class="step" id="step-opencode" data-status="pending">
+        <div class="step-indicator">
+          <div class="spinner"></div>
+          <svg class="icon-check" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4 10L8 14L16 6" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-error" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M6 6L14 14M14 6L6 14" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div class="dot"></div>
+        </div>
+        <div class="step-content">
+          <span class="step-label">Checking OpenCode...</span>
+          <span class="step-detail"></span>
+        </div>
+      </div>
+
+      <div class="step" id="step-openchamber" data-status="pending">
+        <div class="step-indicator">
+          <div class="spinner"></div>
+          <svg class="icon-check" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4 10L8 14L16 6" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-error" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M6 6L14 14M14 6L6 14" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div class="dot"></div>
+        </div>
+        <div class="step-content">
+          <span class="step-label">Checking OpenModal...</span>
+          <span class="step-detail"></span>
+        </div>
+      </div>
+
+      <div class="step" id="step-packages" data-status="pending">
+        <div class="step-indicator">
+          <div class="spinner"></div>
+          <svg class="icon-check" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4 10L8 14L16 6" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-error" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M6 6L14 14M14 6L6 14" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div class="dot"></div>
+        </div>
+        <div class="step-content">
+          <span class="step-label">Installing packages...</span>
+          <span class="step-detail"></span>
+        </div>
+      </div>
+
+      <div class="step" id="step-agents" data-status="pending">
+        <div class="step-indicator">
+          <div class="spinner"></div>
+          <svg class="icon-check" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4 10L8 14L16 6" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg class="icon-error" width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M6 6L14 14M14 6L6 14" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div class="dot"></div>
+        </div>
+        <div class="step-content">
+          <span class="step-label">Configuring AGENTS.md...</span>
+          <span class="step-detail"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- API Key Input -->
+    <section id="key-section" class="key-section hidden">
+      <div class="key-header">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M21 2L19 4M11.3891 11.6109C12.3844 12.6062 13 13.9812 13 15.5C13 18.5376 10.5376 21 7.5 21C4.46243 21 2 18.5376 2 15.5C2 12.4624 4.46243 10 7.5 10C9.01878 10 10.3938 10.6156 11.3891 11.6109ZM11.3891 11.6109L15.5 7.5M15.5 7.5L18 10L21 7L18.5 4.5M15.5 7.5L18.5 4.5" stroke="#A855F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h2>Gemini API Key</h2>
+      </div>
+      <p class="key-description">
+        Enter your Google Gemini API key to power the AI features.
+        Get one at <a href="#" id="link-gemini">aistudio.google.com</a>
+      </p>
+      <div class="key-input-group">
+        <input
+          type="password"
+          id="api-key-input"
+          placeholder="AIza..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="toggle-visibility" class="btn-icon" title="Toggle visibility">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M2.5 10C2.5 10 5 4.5 10 4.5C15 4.5 17.5 10 17.5 10C17.5 10 15 15.5 10 15.5C5 15.5 2.5 10 2.5 10Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+        </button>
+      </div>
+      <div id="key-error" class="key-error hidden"></div>
+
+      <!-- Advanced Settings (collapsible) -->
+      <details class="advanced-dropdown" id="advanced-settings">
+        <summary class="advanced-toggle">
+          <svg class="chevron" width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Advanced Settings
+          <span class="optional-badge">Optional</span>
+        </summary>
+        <div class="advanced-content">
+          <div class="field-group">
+            <label for="host-url-input">Host URL</label>
+            <input
+              type="text"
+              id="host-url-input"
+              placeholder="https://your-supabase-url.supabase.co"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div class="field-group">
+            <label for="supabase-key-input">Supabase Anon Key</label>
+            <input
+              type="text"
+              id="supabase-key-input"
+              placeholder="eyJhbGci..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+        </div>
+      </details>
+
+      <div class="key-actions">
+        <button id="btn-save" class="btn btn-primary" disabled>
+          Save & Continue
+        </button>
+      </div>
+    </section>
+
+    <!-- Error Banner -->
+    <section id="error-banner" class="error-banner hidden">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="8" stroke="#EF4444" stroke-width="1.5"/>
+        <path d="M10 6V11M10 13.5V14" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      <span id="error-message"></span>
+    </section>
+
+    <!-- Completion -->
+    <section id="complete-section" class="complete-section hidden">
+      <div class="complete-icon">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="20" fill="#10B981" opacity="0.15"/>
+          <path d="M14 24L21 31L34 18" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>All set!</h2>
+      <p>Modal Desktop is ready. Launching...</p>
+    </section>
+  </div>
+
+  <script type="module" src="setup.js"></script>
+</body>
+</html>
