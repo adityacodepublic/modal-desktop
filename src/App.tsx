@@ -16,6 +16,18 @@ const TOKEN_BYPASS_KEY = import.meta.env.VITE_GEMINI_TOKEN_BYPASS_KEY as
   | string
   | undefined;
 
+const OPENCHAMBER_URL =
+  (import.meta.env.VITE_OPENCHAMBER_URL as string | undefined)?.trim() ||
+  "http://localhost:3000";
+
+const buildOpenChamberEmbedUrl = (baseUrl: string) => {
+  const url = new URL(baseUrl);
+  url.searchParams.set("ocPanel", "workspace");
+  url.searchParams.set("hosted", "1");
+  url.searchParams.set("parentOrigin", window.location.origin);
+  return url.toString();
+};
+
 const apiOptions: LiveClientOptions = {
   apiVersion: "v1alpha",
   getEphemeralToken: async () => {
@@ -136,6 +148,8 @@ function App() {
   const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
   const [isSnapshotGlowActive, setIsSnapshotGlowActive] = useState(false);
   const [showToolCalls, setShowToolCalls] = useState(true);
+  const [activePaneIndex, setActivePaneIndex] = useState(0);
+  const [openChamberLoaded, setOpenChamberLoaded] = useState(false);
   const [cameraUi, setCameraUi] = useState<CameraUiState>({
     isOverlayVisible: false,
     lastStartSource: null,
@@ -144,6 +158,8 @@ function App() {
   });
   const horizontalPaneRef = useRef<HTMLDivElement>(null);
   const snapshotGlowTimeoutRef = useRef<number | null>(null);
+  const paneSnapTimeoutRef = useRef<number | null>(null);
+  const openChamberEmbedUrl = buildOpenChamberEmbedUrl(OPENCHAMBER_URL);
 
   useEffect(() => {
     const container = horizontalPaneRef.current;
@@ -172,10 +188,42 @@ function App() {
       container.scrollLeft += normalizeWheelDelta(event) * 15;
     };
 
+    const onScroll = () => {
+      const nextPaneIndex = Math.round(container.scrollLeft / window.innerWidth);
+      setActivePaneIndex(Math.max(0, Math.min(2, nextPaneIndex)));
+
+      if (paneSnapTimeoutRef.current !== null) {
+        window.clearTimeout(paneSnapTimeoutRef.current);
+      }
+
+      paneSnapTimeoutRef.current = window.setTimeout(() => {
+        const nearestPaneIndex = Math.max(
+          0,
+          Math.min(2, Math.round(container.scrollLeft / window.innerWidth)),
+        );
+        const targetLeft = nearestPaneIndex * window.innerWidth;
+
+        if (Math.abs(container.scrollLeft - targetLeft) > 1) {
+          container.scrollTo({
+            left: targetLeft,
+            behavior: "smooth",
+          });
+        }
+
+        setActivePaneIndex(nearestPaneIndex);
+      }, 120);
+    };
+
     container.addEventListener("wheel", onWheel, { passive: false });
+    container.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
 
     return () => {
+      if (paneSnapTimeoutRef.current !== null) {
+        window.clearTimeout(paneSnapTimeoutRef.current);
+      }
       container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("scroll", onScroll);
     };
   }, []);
 
@@ -278,10 +326,24 @@ function App() {
           />
           <div
             ref={horizontalPaneRef}
-            className="h-full overflow-x-auto overflow-y-hidden scroll-smooth"
+            className="h-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden scroll-smooth"
           >
-            <div className="flex h-full w-[200vw]">
-              <section className="h-full w-screen shrink-0 overflow-y-auto">
+            <div className="flex h-full w-[300vw]">
+              <section className="relative h-full w-screen shrink-0 snap-start overflow-hidden border-r border-black/5 bg-[#f6f8fb]">
+                <iframe
+                  title="OpenChamber Workspace"
+                  src={openChamberEmbedUrl}
+                  className="h-full w-full bg-white"
+                  onLoad={() => setOpenChamberLoaded(true)}
+                />
+                {!openChamberLoaded && (
+                  <div className="pointer-events-none absolute inset-x-5 top-5 rounded-2xl border border-black/5 bg-white/85 px-4 py-3 text-sm text-zinc-600 shadow-sm backdrop-blur-sm">
+                    OpenChamber workspace is starting.
+                  </div>
+                )}
+              </section>
+
+              <section className="h-full w-screen shrink-0 snap-start overflow-y-auto">
                 <div className="flex flex-col items-center pb-28">
                   <div className="w-full px-4 pt-4 md:px-8">
                     <div className="flex items-center justify-start">
@@ -311,7 +373,9 @@ function App() {
                 </div>
               </section>
 
-              <MarkdownBoardPanel panelRef={boardPanelRef} />
+              <section className="h-full w-screen shrink-0 snap-start overflow-y-auto">
+                <MarkdownBoardPanel panelRef={boardPanelRef} />
+              </section>
             </div>
           </div>
 
@@ -333,14 +397,16 @@ function App() {
             Shift + Scroll to open board
           </div>
 
-          <ControlTray
-            videoRef={videoRef}
-            supportsVideo={true}
-            onVideoStreamChange={handleVideoStreamChange}
-            onCameraStarted={handleCameraStarted}
-            onCameraStopped={handleCameraStopped}
-            onSnapshotGlow={triggerSnapshotGlow}
-          />
+          {activePaneIndex !== 0 ? (
+            <ControlTray
+              videoRef={videoRef}
+              supportsVideo={true}
+              onVideoStreamChange={handleVideoStreamChange}
+              onCameraStarted={handleCameraStarted}
+              onCameraStopped={handleCameraStopped}
+              onSnapshotGlow={triggerSnapshotGlow}
+            />
+          ) : null}
         </div>
       </LiveAPIProvider>
     </div>

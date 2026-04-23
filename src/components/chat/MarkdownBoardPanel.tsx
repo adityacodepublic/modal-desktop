@@ -180,7 +180,7 @@ export function MarkdownBoardPanel({
     <motion.section
       ref={panelRef}
       layoutScroll
-      className="h-full w-screen shrink-0 overflow-y-auto bg-gradient-to-br from-[#f5f7fb] via-[#f4fbf8] to-[#eef5ff] px-5 pb-36 pt-6 md:px-8"
+      className="h-full w-screen shrink-0 snap-start overflow-y-auto bg-gradient-to-br from-[#f5f7fb] via-[#f4fbf8] to-[#eef5ff] px-5 pb-36 pt-6 md:px-8"
     >
       <div className="mx-auto w-full max-w-6xl">
         <div className="mb-4 mt-2 flex items-end justify-between gap-3">
