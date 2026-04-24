@@ -14,7 +14,11 @@ import {
   getSessionServiceRuntimePaths,
 } from "./config-store";
 import { startSessionService, stopSessionService } from "./service-manager";
-import { startOpenChamber, stopOpenChamber } from "./openchamber-manager";
+import {
+  startOpenChamber,
+  stopOpenChamber,
+  waitForOpenChamber,
+} from "./openchamber-manager";
 import { runFullSetup, checkAllDependencies } from "./setup";
 
 const WINDOW_TITLE = "Modal Desktop";
@@ -186,6 +190,13 @@ async function main(): Promise<void> {
   } catch (err) {
     console.warn("[desktop-shell] openchamber start failed:", err);
     // Non-fatal — continue to open the main window
+  }
+
+  const openChamberReady = await waitForOpenChamber(OPENCHAMBER_URL);
+  if (!openChamberReady) {
+    console.warn(
+      `[desktop-shell] openchamber was still unreachable after retries: ${OPENCHAMBER_URL}`,
+    );
   }
 
   // Open the main application window

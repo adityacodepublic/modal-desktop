@@ -1,5 +1,28 @@
 import { spawn } from "node:child_process";
 
+const OPENCHAMBER_RETRY_ATTEMPTS = 5;
+const OPENCHAMBER_RETRY_DELAY_MS = 10_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function isOpenChamberReachable(url: string): Promise<boolean> {
+  try {
+    const headResponse = await fetch(url, { method: "HEAD" });
+    if (headResponse.ok) {
+      return true;
+    }
+  } catch {}
+
+  try {
+    const getResponse = await fetch(url, { method: "GET" });
+    return getResponse.ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Run `openchamber` as a one-shot command.
  * This starts the OpenChamber service/environment.
@@ -30,6 +53,29 @@ export async function startOpenChamber(env?: Record<string, string>): Promise<vo
       }
     });
   });
+}
+
+export async function waitForOpenChamber(
+  url: string,
+  attempts: number = OPENCHAMBER_RETRY_ATTEMPTS,
+  delayMs: number = OPENCHAMBER_RETRY_DELAY_MS,
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    if (await isOpenChamberReachable(url)) {
+      console.log(`[desktop-shell] openchamber reachable at ${url}`);
+      return true;
+    }
+
+    console.warn(
+      `[desktop-shell] openchamber not reachable at ${url} (attempt ${attempt}/${attempts})`,
+    );
+
+    if (attempt < attempts) {
+      await sleep(delayMs);
+    }
+  }
+
+  return false;
 }
 
 /**
