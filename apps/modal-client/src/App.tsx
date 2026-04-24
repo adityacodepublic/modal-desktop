@@ -10,15 +10,15 @@ import { MarkdownBoardPanel } from "./components/chat/MarkdownBoardPanel";
 import { ToolCallToggleButton } from "./components/chat/ToolCallToggleButton";
 import { runtimeConfig } from "./lib/runtime-config";
 
-const TOKEN_SERVER_URL =
-  (import.meta.env.VITE_GEMINI_TOKEN_SERVER_URL as string | undefined) ??
-  "https://gemini-live-token-server.simpelskiff.workers.dev/token";
-const TOKEN_BYPASS_KEY = import.meta.env.VITE_GEMINI_TOKEN_BYPASS_KEY as
-  | string
-  | undefined;
-
 const OPENCHAMBER_URL =
   runtimeConfig.OPENCHAMBER_URL.trim() || "http://127.0.0.1:39200";
+const API_KEY = runtimeConfig.GEMINI_API_KEY;
+
+if (!API_KEY) {
+  throw new Error(
+    "Gemini API key not configured. Run the desktop setup or set VITE_GEMINI_API_KEY in .env",
+  );
+}
 
 const buildOpenChamberEmbedUrl = (baseUrl: string) => {
   const url = new URL(baseUrl);
@@ -29,41 +29,7 @@ const buildOpenChamberEmbedUrl = (baseUrl: string) => {
 };
 
 const apiOptions: LiveClientOptions = {
-  apiVersion: "v1alpha",
-  getEphemeralToken: async () => {
-    const response = await fetch(TOKEN_SERVER_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(TOKEN_BYPASS_KEY ? { "x-live-token-key": TOKEN_BYPASS_KEY } : {}),
-      },
-      body: JSON.stringify({
-        model: "gemini-3.1-flash-live-preview",
-      }),
-    });
-
-    if (!response.ok) {
-      const details = await response.text();
-      throw new Error(
-        `Failed to fetch ephemeral token (${response.status}): ${details}`,
-      );
-    }
-
-    const body = (await response.json()) as {
-      token?: string;
-      expireTime?: string;
-      newSessionExpireTime?: string;
-    };
-    if (!body.token) {
-      throw new Error("Token endpoint returned no token");
-    }
-
-    return {
-      token: body.token,
-      expireTime: body.expireTime,
-      newSessionExpireTime: body.newSessionExpireTime,
-    };
-  },
+  apiKey: API_KEY,
 };
 
 type CameraStartSource = "user" | "agent_snapshot" | "board_scan" | null;

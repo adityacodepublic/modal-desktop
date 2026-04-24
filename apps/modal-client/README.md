@@ -27,14 +27,16 @@ The host app expects a running OpenChamber web instance. Configure the host with
 
 ```bash
 VITE_GEMINI_API_KEY=your_gemini_api_key
-VITE_OPENCHAMBER_URL=http://localhost:3000
+VITE_OPENCHAMBER_URL=http://127.0.0.1:39200
 ```
 
-You can copy `.env.example` to `.env` and fill in the Gemini key.
+In desktop builds, the Gemini Live API key is normally injected by `desktop-shell`
+through `window.__MODAL_CONFIG__.GEMINI_API_KEY`, so a local `.env` key is mainly a
+dev fallback.
 
 ### Recommended local ports
 
-- OpenChamber: `http://localhost:3000`
+- OpenChamber: `http://127.0.0.1:39200`
 - Vite host shell: `http://localhost:5173`
 
 ### Start OpenChamber against your local OpenCode instance
