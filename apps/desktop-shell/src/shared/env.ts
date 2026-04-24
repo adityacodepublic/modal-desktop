@@ -5,6 +5,7 @@ export const RELAY_BASE_URL =
   process.env.RELAY_BASE_URL || "https://session-relay.simpelskiff.workers.dev";
 
 export const MODAL_CLIENT_DEV_URL = process.env.MODAL_CLIENT_DEV_URL || "http://127.0.0.1:5174";
+export const OPENCHAMBER_URL = process.env.OPENCHAMBER_URL || "http://127.0.0.1:39200";
 
 export const SERVICE_READY_TIMEOUT_MS = Number(
   process.env.SESSION_SERVICE_READY_TIMEOUT_MS || "20000"

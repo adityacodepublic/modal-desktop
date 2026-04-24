@@ -4,7 +4,7 @@ import {
   motion,
   useReducedMotion,
 } from "framer-motion";
-import { Download, Trash2 } from "lucide-react";
+import { Download, MoonStar, Network, SunMedium, Trash2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
@@ -12,6 +12,7 @@ import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import NetworkConsoleApp from "@/components/network-console/App.jsx";
 import {
   downloadMarkdownAsPdf,
   downloadMarkdownAsWord,
@@ -38,6 +39,21 @@ const toAgentComponentSlug = (value: string) => {
 
 const getMarkdownCardAgentComponentName = (index: number, title: string) =>
   `card${index + 1}-${toAgentComponentSlug(title)}`;
+
+const NETWORK_CONSOLE_THEME_STORAGE_KEY = "network-console-theme-v1";
+
+type NetworkConsoleTheme = "light" | "dark";
+
+const loadNetworkConsoleTheme = (): NetworkConsoleTheme => {
+  if (typeof window === "undefined") {
+    return "light";
+  }
+
+  return window.localStorage.getItem(NETWORK_CONSOLE_THEME_STORAGE_KEY) ===
+    "dark"
+    ? "dark"
+    : "light";
+};
 
 type ChatStoreState = ReturnType<typeof useChatStore.getState>;
 
@@ -69,6 +85,9 @@ export function MarkdownBoardPanel({
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isExportingWord, setIsExportingWord] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isNetworkConsoleOpen, setIsNetworkConsoleOpen] = useState(false);
+  const [networkConsoleTheme, setNetworkConsoleTheme] =
+    useState<NetworkConsoleTheme>(loadNetworkConsoleTheme);
   const bankingEnabled = useToolAvailabilityStore(
     (state) => state.bankingEnabled,
   );
@@ -106,6 +125,25 @@ export function MarkdownBoardPanel({
   const handleCloseCard = () => {
     setIsExportMenuOpen(false);
     closeMarkdownCard();
+  };
+
+  const handleOpenNetworkConsole = () => {
+    setIsNetworkConsoleOpen(true);
+  };
+
+  const handleCloseNetworkConsole = () => {
+    setIsNetworkConsoleOpen(false);
+  };
+
+  const handleToggleNetworkConsoleTheme = () => {
+    setNetworkConsoleTheme((currentTheme) => {
+      const nextTheme = currentTheme === "light" ? "dark" : "light";
+      window.localStorage.setItem(
+        NETWORK_CONSOLE_THEME_STORAGE_KEY,
+        nextTheme,
+      );
+      return nextTheme;
+    });
   };
 
   const handleDownloadWord = async () => {
@@ -176,6 +214,24 @@ export function MarkdownBoardPanel({
     };
   }, [isExportMenuOpen]);
 
+  useEffect(() => {
+    if (!isNetworkConsoleOpen) {
+      return;
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsNetworkConsoleOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isNetworkConsoleOpen]);
+
   return (
     <motion.section
       ref={panelRef}
@@ -187,7 +243,22 @@ export function MarkdownBoardPanel({
           <div>
             <h2 className="text-2xl font-semibold text-zinc-900">Card Board</h2>
           </div>
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={handleOpenNetworkConsole}
+                  aria-label="Open Network Console"
+                  className="inline-flex size-11 items-center justify-center rounded-full border border-zinc-200 bg-white/90 text-zinc-700 shadow-sm transition hover:border-zinc-300 hover:bg-white"
+                >
+                  <Network size={18} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                Network Console
+              </TooltipContent>
+            </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -473,6 +544,106 @@ export function MarkdownBoardPanel({
                         onChange={(nextMarkdown) => {
                           updateMarkdownCard(activeCard.id, nextMarkdown);
                         }}
+                      />
+                    </div>
+                  </motion.article>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+
+          <AnimatePresence initial={false}>
+            {isNetworkConsoleOpen ? (
+              <motion.div
+                key="network-console-overlay"
+                layoutRoot
+                className="fixed inset-0 z-50"
+                initial={{ opacity: 1 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 1 }}
+              >
+                <motion.div
+                  key="network-console-backdrop"
+                  className="absolute inset-0 bg-black/45"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.08, ease: "easeOut" }}
+                  onClick={handleCloseNetworkConsole}
+                />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+                  <motion.article
+                    className={`pointer-events-auto max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-2xl shadow-2xl ${
+                      networkConsoleTheme === "light"
+                        ? "bg-[#F2F7FA] text-[#0F172A]"
+                        : "bg-[#050505] text-zinc-100"
+                    }`}
+                    initial={{ opacity: 0, y: 18, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <header
+                      className={`flex items-center justify-between border-b px-5 py-4 ${
+                        networkConsoleTheme === "light"
+                          ? "border-[#D7E2EA] bg-[#FFFFFF90]"
+                          : "border-zinc-800 bg-[#0b0b0b]"
+                      }`}
+                    >
+                      <h3
+                        className={`text-lg font-semibold ${
+                          networkConsoleTheme === "light"
+                            ? "text-[#0F172A]"
+                            : "text-zinc-100"
+                        }`}
+                      >
+                        Network Console
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleToggleNetworkConsoleTheme}
+                          aria-label={
+                            networkConsoleTheme === "light"
+                              ? "Switch to dark mode"
+                              : "Switch to light mode"
+                          }
+                          title={
+                            networkConsoleTheme === "light"
+                              ? "Switch to dark mode"
+                              : "Switch to light mode"
+                          }
+                          className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                            networkConsoleTheme === "light"
+                              ? "border-[#B8C6D1] text-[#0F172A] hover:bg-[#E8F0F5]"
+                              : "border-zinc-700 text-zinc-100 hover:bg-zinc-700"
+                          }`}
+                        >
+                          {networkConsoleTheme === "light" ? (
+                            <MoonStar size={14} />
+                          ) : (
+                            <SunMedium size={14} />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCloseNetworkConsole}
+                          className={`rounded-md px-2 py-1 text-sm transition ${
+                            networkConsoleTheme === "light"
+                              ? "text-[#435066] hover:bg-[#E8F0F5] hover:text-[#0F172A]"
+                              : "text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                          }`}
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </header>
+
+                    <div className="max-h-[calc(88vh-72px)] overflow-y-auto">
+                      <NetworkConsoleApp
+                        theme={networkConsoleTheme}
+                        compact
                       />
                     </div>
                   </motion.article>

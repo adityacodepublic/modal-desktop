@@ -8,6 +8,7 @@ import { LiveClientOptions } from "./lib/live/types";
 import { ChatScreen } from "./components/chat/ChatScreen";
 import { MarkdownBoardPanel } from "./components/chat/MarkdownBoardPanel";
 import { ToolCallToggleButton } from "./components/chat/ToolCallToggleButton";
+import { runtimeConfig } from "./lib/runtime-config";
 
 const TOKEN_SERVER_URL =
   (import.meta.env.VITE_GEMINI_TOKEN_SERVER_URL as string | undefined) ??
@@ -17,8 +18,7 @@ const TOKEN_BYPASS_KEY = import.meta.env.VITE_GEMINI_TOKEN_BYPASS_KEY as
   | undefined;
 
 const OPENCHAMBER_URL =
-  (import.meta.env.VITE_OPENCHAMBER_URL as string | undefined)?.trim() ||
-  "http://localhost:3000";
+  runtimeConfig.OPENCHAMBER_URL.trim() || "http://127.0.0.1:39200";
 
 const buildOpenChamberEmbedUrl = (baseUrl: string) => {
   const url = new URL(baseUrl);

@@ -53,6 +53,7 @@ import {
   streamImageFile,
   streamVideoFile,
 } from "@/lib/live/realtime-file-streamer";
+import { captureNativeScreenSnapshot } from "@/lib/toolcall/functions";
 import {
   clearSnapshotHandler,
   registerSnapshotHandler,
@@ -79,6 +80,7 @@ export type ControlTrayHandle = {
 
 const CAMERA_SNAPSHOT_MAX_LONG_EDGE = 1600;
 const AGENT_CAMERA_PREVIEW_MS = 5000;
+const SCREEN_SNAPSHOT_MAX_BYTES = 2_000_000;
 
 type MediaStreamButtonProps = {
   isStreaming: boolean;
@@ -504,98 +506,48 @@ const ControlTray = forwardRef<ControlTrayHandle, ControlTrayProps>(
           );
         }
       }
-
-      let stream =
-        screenCapture.isStreaming &&
-        screenCapture.stream &&
-        screenCapture.stream.active
-          ? screenCapture.stream
-          : null;
-      let startedStreamForCapture = false;
-
-      if (!stream) {
-        try {
-          stream = await navigator.mediaDevices.getDisplayMedia({
-            video: true,
-          });
-          startedStreamForCapture = true;
-        } catch {
-          throw new Error(
-            "Screen capture permission was denied or unavailable. Please allow screen sharing and try again.",
-          );
-        }
+      const result = await captureNativeScreenSnapshot(SCREEN_SNAPSHOT_MAX_BYTES);
+      if (!result.success) {
+        throw new Error(
+          result.error ||
+            "Could not capture a screen snapshot. Make sure desktop capture is available.",
+        );
       }
 
-      snapshotCaptureInFlightRef.current = true;
-      let captureVideo: HTMLVideoElement | null = null;
+      logSnapshotSend({
+        source: "screen",
+        mimeType: result.mimeType,
+        width: result.width,
+        height: result.height,
+        base64: result.data,
+      });
+      console.log("[snapshot] capture complete", {
+        source: "screen",
+        transport: "tool_response_parts",
+        mimeType: result.mimeType,
+        width: result.width,
+        height: result.height,
+        base64Length: result.data.length,
+      });
+      onSnapshotGlow?.();
 
-      try {
-        captureVideo = await waitForStreamFrame(stream);
-        const canvas = renderCanvasRef.current;
-
-        if (!canvas) {
-          throw new Error("Snapshot canvas is unavailable.");
-        }
-
-        canvas.width = captureVideo.videoWidth;
-        canvas.height = captureVideo.videoHeight;
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          throw new Error("Snapshot canvas context is unavailable.");
-        }
-
-        ctx.drawImage(captureVideo, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL("image/png");
-        const data = dataUrl.slice(dataUrl.indexOf(",") + 1);
-        const timestamp = new Date().toISOString();
-
-        logSnapshotSend({
-          source: "screen",
-          mimeType: "image/png",
-          width: canvas.width,
-          height: canvas.height,
-          base64: data,
-        });
-        console.log("[snapshot] capture complete", {
-          source: "screen",
-          transport: "tool_response_parts",
-          mimeType: "image/png",
-          width: canvas.width,
-          height: canvas.height,
-          base64Length: data.length,
-        });
-        onSnapshotGlow?.();
-
-        return {
-          source: "screen" as const,
-          mimeType: "image/png",
-          width: canvas.width,
-          height: canvas.height,
-          timestamp,
-          startedStreamForCapture,
-          base64: data,
-          transport: "tool_response_parts" as const,
-        };
-      } finally {
-        if (captureVideo) {
-          captureVideo.pause();
-          captureVideo.srcObject = null;
-        }
-        snapshotCaptureInFlightRef.current = false;
-        if (startedStreamForCapture && stream) {
-          stream.getTracks().forEach((track) => track.stop());
-        }
-      }
+      return {
+        source: "screen" as const,
+        mimeType: result.mimeType,
+        width: result.width,
+        height: result.height,
+        timestamp: result.timestamp,
+        startedStreamForCapture: false,
+        base64: result.data,
+        transport: "tool_response_parts" as const,
+      };
     }, [
-      client,
       connected,
       connectVoiceMode,
       logSnapshotSend,
       onSnapshotGlow,
       screenCapture.isStreaming,
       screenCapture.stream,
-      waitForStreamFrame,
     ]);
 
     useImperativeHandle(

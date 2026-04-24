@@ -1,5 +1,10 @@
 import Electrobun, { BrowserWindow, BrowserView } from "electrobun/bun";
-import { MODAL_CLIENT_DEV_URL, RELAY_BASE_URL, SESSION_SERVICE_BASE_URL } from "../shared/env";
+import {
+  MODAL_CLIENT_DEV_URL,
+  OPENCHAMBER_URL,
+  RELAY_BASE_URL,
+  SESSION_SERVICE_BASE_URL,
+} from "../shared/env";
 import type { SetupViewRPCType } from "../shared/setup-rpc-types";
 import {
   loadConfig,
@@ -193,6 +198,7 @@ async function main(): Promise<void> {
   const preloadConfig: Record<string, string> = {
     GEMINI_API_KEY: config.geminiApiKey,
     SESSION_API_BASE: SESSION_SERVICE_BASE_URL,
+    OPENCHAMBER_URL,
   };
   // Only inject optional keys if the user configured them
   if (config.hostUrl) preloadConfig.HOST_URL = config.hostUrl;

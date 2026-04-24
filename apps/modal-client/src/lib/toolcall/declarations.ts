@@ -13,6 +13,11 @@ import {
 } from "@/lib/json-render/chat-catalog";
 import { parseRenderSpec } from "@/lib/json-render/chat-renderer";
 import { useChatStore } from "@/lib/chat/store";
+import {
+  getSessionUpdates,
+  listSessions,
+  startSession,
+} from "@/lib/toolcall/functions";
 import { invokeSnapshotHandler } from "@/lib/toolcall/snapshot-runtime";
 
 const RENDER_UI_COMPONENTS_DOC =
@@ -54,6 +59,20 @@ function parseRenderUiInput(specJson: string): unknown {
 }
 
 const coreFunctionsMap: Record<string, (...args: never[]) => unknown> = {
+  startSession: (args: {
+    prompt: string;
+    sessionId?: string;
+    model?: string;
+    clientId?: string;
+  }) => {
+    return startSession(args.prompt, args.sessionId, args.model, args.clientId);
+  },
+  listSessions: (args: { numberOfDaysBefore?: number }) => {
+    return listSessions(args?.numberOfDaysBefore ?? 0);
+  },
+  getSessionUpdates: (args: { sessionId: string }) => {
+    return getSessionUpdates(args.sessionId);
+  },
   render_altair: (args: { json_graph?: unknown }) => {
     const candidate = args.json_graph;
     if (typeof candidate === "string") {
@@ -187,6 +206,68 @@ const devOnlyFunctionsMap: Record<string, (...args: never[]) => unknown> =
     : {};
 
 const coreDeclarations: FunctionDeclaration[] = [
+  {
+    name: "startSession",
+    description:
+      "Use the local desktop session service to start a worker session. Provide a clear prompt, and optionally continue an existing session with sessionId, route with model, or target a follower via clientId.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        prompt: {
+          type: Type.STRING,
+          description:
+            "Instruction payload for the worker session. Include task intent, constraints, expected output, and relevant context.",
+        },
+        sessionId: {
+          type: Type.STRING,
+          description:
+            "Existing session ID to continue instead of creating a new one.",
+        },
+        model: {
+          type: Type.STRING,
+          description:
+            "Optional model override used by the session service.",
+        },
+        clientId: {
+          type: Type.STRING,
+          description:
+            "Optional target worker/client identifier when routing to another node.",
+        },
+      },
+      required: ["prompt"],
+    },
+  },
+  {
+    name: "listSessions",
+    description:
+      "List available worker sessions from the local desktop session service.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        numberOfDaysBefore: {
+          type: Type.NUMBER,
+          description:
+            "Optional day window before today (0-5). 0 means today only.",
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "getSessionUpdates",
+    description:
+      "Fetch the latest content and status for a specific session-service session.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        sessionId: {
+          type: Type.STRING,
+          description: "Target session ID to inspect.",
+        },
+      },
+      required: ["sessionId"],
+    },
+  },
   {
     name: "render_altair",
     description: "Displays an altair graph in json format.",
