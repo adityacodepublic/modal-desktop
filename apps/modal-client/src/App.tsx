@@ -8,10 +8,22 @@ import { LiveClientOptions } from "./lib/live/types";
 import { ChatScreen } from "./components/chat/ChatScreen";
 import { MarkdownBoardPanel } from "./components/chat/MarkdownBoardPanel";
 import { ToolCallToggleButton } from "./components/chat/ToolCallToggleButton";
+import { applyOpenChamberCustomizations } from "./lib/openchamber-customizations";
 import { runtimeConfig } from "./lib/runtime-config";
 
-const OPENCHAMBER_URL =
-  runtimeConfig.OPENCHAMBER_URL.trim() || "http://127.0.0.1:39200";
+function getOpenChamberBaseUrl(): string {
+  if (
+    typeof window !== "undefined" &&
+    runtimeConfig.MODAL_APP_SERVER_URL &&
+    window.location.origin === runtimeConfig.MODAL_APP_SERVER_URL
+  ) {
+    return `${window.location.origin}/openchamber/`;
+  }
+
+  return runtimeConfig.OPENCHAMBER_URL.trim() || "http://127.0.0.1:39200";
+}
+
+const OPENCHAMBER_URL = getOpenChamberBaseUrl();
 const API_KEY = runtimeConfig.GEMINI_API_KEY;
 
 if (!API_KEY) {
@@ -106,6 +118,7 @@ function FloatingCameraPreview({
 }
 
 function App() {
+  const openChamberFrameRef = useRef<HTMLIFrameElement>(null);
   const videoRef = useRef<HTMLVideoElement>(
     null,
   ) as React.RefObject<HTMLVideoElement>;
@@ -299,10 +312,14 @@ function App() {
             <div className="flex h-full w-[300vw]">
               <section className="relative h-full w-screen shrink-0 snap-start overflow-hidden border-r border-black/5 bg-[#f6f8fb]">
                 <iframe
+                  ref={openChamberFrameRef}
                   title="OpenChamber Workspace"
                   src={openChamberEmbedUrl}
                   className="h-full w-full bg-white"
-                  onLoad={() => setOpenChamberLoaded(true)}
+                  onLoad={() => {
+                    setOpenChamberLoaded(true);
+                    applyOpenChamberCustomizations(openChamberFrameRef.current);
+                  }}
                 />
                 {!openChamberLoaded && (
                   <div className="pointer-events-none absolute inset-x-5 top-5 rounded-2xl border border-black/5 bg-white/85 px-4 py-3 text-sm text-zinc-600 shadow-sm backdrop-blur-sm">

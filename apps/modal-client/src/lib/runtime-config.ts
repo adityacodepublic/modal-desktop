@@ -12,6 +12,7 @@ interface ModalConfig {
   HOST_URL: string;
   SUPABASE_ANON_KEY: string;
   OPENCHAMBER_URL: string;
+  MODAL_APP_SERVER_URL: string;
 }
 
 declare global {
@@ -59,5 +60,8 @@ export const runtimeConfig = {
       "VITE_OPENCHAMBER_URL",
       "http://127.0.0.1:39200",
     );
+  },
+  get MODAL_APP_SERVER_URL(): string {
+    return get("MODAL_APP_SERVER_URL", "VITE_MODAL_APP_SERVER_URL");
   },
 } as const;

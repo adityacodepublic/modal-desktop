@@ -1,6 +1,6 @@
 import Electrobun, { BrowserWindow, BrowserView } from "electrobun/bun";
 import {
-  MODAL_CLIENT_DEV_URL,
+  MODAL_APP_SERVER_URL,
   OPENCHAMBER_URL,
   RELAY_BASE_URL,
   SESSION_SERVICE_BASE_URL,
@@ -19,22 +19,10 @@ import {
   stopOpenChamber,
   waitForOpenChamber,
 } from "./openchamber-manager";
+import { startAppServer, stopAppServer } from "./app-server";
 import { runFullSetup, checkAllDependencies } from "./setup";
 
 const WINDOW_TITLE = "Modal Desktop";
-
-async function resolveMainViewUrl(): Promise<string> {
-  try {
-    const response = await fetch(MODAL_CLIENT_DEV_URL, { method: "HEAD" });
-    if (response.ok) {
-      console.log(`[desktop-shell] using dev server: ${MODAL_CLIENT_DEV_URL}`);
-      return MODAL_CLIENT_DEV_URL;
-    }
-  } catch {}
-
-  console.log("[desktop-shell] using bundled view: views://mainview/index.html");
-  return "views://mainview/index.html";
-}
 
 /**
  * Show the setup wizard window and wait for the user to complete setup.
@@ -199,8 +187,8 @@ async function main(): Promise<void> {
     );
   }
 
-  // Open the main application window
-  const url = await resolveMainViewUrl();
+  const url = `${await startAppServer()}/`;
+  console.log(`[desktop-shell] using local app server: ${url}`);
 
   // Build a preload script that injects runtime config into the browser
   // This makes the Gemini key and other settings available to modal-client
@@ -209,6 +197,7 @@ async function main(): Promise<void> {
   const preloadConfig: Record<string, string> = {
     GEMINI_API_KEY: config.geminiApiKey,
     SESSION_API_BASE: SESSION_SERVICE_BASE_URL,
+    MODAL_APP_SERVER_URL,
     OPENCHAMBER_URL,
   };
   // Only inject optional keys if the user configured them
@@ -249,11 +238,13 @@ Electrobun.events.on("before-quit", async () => {
 
   // Stop the session service
   await stopSessionService();
+  await stopAppServer();
 });
 
 // ─── Entry Point ───
 main().catch(error => {
   console.error("[desktop-shell] fatal error", error);
+  void stopAppServer();
   void stopSessionService();
   process.exit(1);
 });

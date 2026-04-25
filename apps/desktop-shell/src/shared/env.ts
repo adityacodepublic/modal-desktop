@@ -1,6 +1,8 @@
 export const SESSION_SERVICE_PORT = Number(process.env.SESSION_SERVICE_PORT || "3458");
+export const MODAL_APP_SERVER_PORT = Number(process.env.MODAL_APP_SERVER_PORT || "39201");
 
 export const SESSION_SERVICE_BASE_URL = `http://127.0.0.1:${SESSION_SERVICE_PORT}`;
+export const MODAL_APP_SERVER_URL = `http://127.0.0.1:${MODAL_APP_SERVER_PORT}`;
 export const RELAY_BASE_URL =
   process.env.RELAY_BASE_URL || "https://session-relay.simpelskiff.workers.dev";
 
