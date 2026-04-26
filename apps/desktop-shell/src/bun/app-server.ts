@@ -5,112 +5,20 @@ import {
   MODAL_APP_SERVER_PORT,
   MODAL_APP_SERVER_URL,
   MODAL_CLIENT_DEV_URL,
-  OPENCHAMBER_URL,
 } from "../shared/env";
 
-const OPENCHAMBER_PROXY_BASE = "/openchamber";
 const PROXY_TIMEOUT_MS = 30_000;
-const OPENCHAMBER_RUNTIME_PATCH = `
-(() => {
-  const PREFIX = "/openchamber";
-  const ABSOLUTE_PATH_PATTERN = /^\\/(?!openchamber(?:\\/|$))/;
-  const ROOTED_PROTOCOL_PATTERN = /^(wss?:|https?:)?\\/\\//i;
+const MODAL_CLIENT_DEV_WAIT_ATTEMPTS = 15;
+const MODAL_CLIENT_DEV_WAIT_DELAY_MS = 1_000;
 
-  const rewritePath = (value) => {
-    if (typeof value !== "string" || !ABSOLUTE_PATH_PATTERN.test(value)) {
-      return value;
-    }
-    return PREFIX + value;
-  };
-
-  const rewriteUrlLike = (value) => {
-    if (typeof value !== "string") {
-      return value;
-    }
-
-    if (ROOTED_PROTOCOL_PATTERN.test(value)) {
-      const url = new URL(value, window.location.origin);
-      if (url.origin !== window.location.origin) {
-        return value;
-      }
-      url.pathname = rewritePath(url.pathname);
-      return url.toString();
-    }
-
-    return rewritePath(value);
-  };
-
-  const NativeFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => {
-    if (typeof input === "string") {
-      return NativeFetch(rewriteUrlLike(input), init);
-    }
-    if (input instanceof URL) {
-      return NativeFetch(new URL(rewriteUrlLike(input.toString())), init);
-    }
-    if (input instanceof Request) {
-      return NativeFetch(new Request(rewriteUrlLike(input.url), input), init);
-    }
-    return NativeFetch(input, init);
-  };
-
-  const NativeEventSource = window.EventSource;
-  if (typeof NativeEventSource === "function") {
-    window.EventSource = function EventSourceProxy(url, config) {
-      return new NativeEventSource(rewriteUrlLike(String(url)), config);
-    };
-    window.EventSource.prototype = NativeEventSource.prototype;
-  }
-
-  const NativeWebSocket = window.WebSocket;
-  if (typeof NativeWebSocket === "function") {
-    window.WebSocket = function WebSocketProxy(url, protocols) {
-      return new NativeWebSocket(rewriteUrlLike(String(url)), protocols);
-    };
-    window.WebSocket.prototype = NativeWebSocket.prototype;
-  }
-
-  const wrapHistory = (methodName) => {
-    const original = window.history[methodName].bind(window.history);
-    window.history[methodName] = (state, title, url) => {
-      return original(state, title, typeof url === "string" ? rewriteUrlLike(url) : url);
-    };
-  };
-
-  wrapHistory("pushState");
-  wrapHistory("replaceState");
-
-  document.addEventListener("click", (event) => {
-    const target = event.target instanceof Element
-      ? event.target.closest("a[href]")
-      : null;
-    if (!(target instanceof HTMLAnchorElement)) {
-      return;
-    }
-
-    const href = target.getAttribute("href");
-    if (!href) {
-      return;
-    }
-
-    const nextHref = rewriteUrlLike(href);
-    if (nextHref !== href) {
-      target.setAttribute("href", nextHref);
-    }
-  }, true);
-})();
-`;
-
-type ProxyWebSocketData = {
-  upstream: WebSocket | null;
-  upstreamUrl: string;
-  protocols: string[];
-};
-
-let appServer: Bun.Server<ProxyWebSocketData> | null = null;
+let appServer: Bun.Server<unknown> | null = null;
 
 function withTimeout(ms: number): AbortSignal {
   return AbortSignal.timeout(ms);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function getSourceDir(): string {
@@ -146,22 +54,33 @@ async function isModalClientDevServerReachable(): Promise<boolean> {
   }
 }
 
-function getUpstreamWebSocketUrl(requestUrl: URL): string {
-  const upstreamPath = requestUrl.pathname.replace(
-    new RegExp(`^${OPENCHAMBER_PROXY_BASE}`),
-    "",
-  ) || "/";
-  const upstream = new URL(upstreamPath + requestUrl.search, OPENCHAMBER_URL);
-  upstream.protocol = upstream.protocol === "https:" ? "wss:" : "ws:";
-  return upstream.toString();
+async function waitForModalClientDevServer(): Promise<boolean> {
+  for (let attempt = 1; attempt <= MODAL_CLIENT_DEV_WAIT_ATTEMPTS; attempt += 1) {
+    if (await isModalClientDevServerReachable()) {
+      console.log(
+        `[desktop-shell] modal-client dev server reachable at ${MODAL_CLIENT_DEV_URL}`,
+      );
+      return true;
+    }
+
+    if (attempt < MODAL_CLIENT_DEV_WAIT_ATTEMPTS) {
+      await sleep(MODAL_CLIENT_DEV_WAIT_DELAY_MS);
+    }
+  }
+
+  console.warn(
+    `[desktop-shell] modal-client dev server was not reachable at ${MODAL_CLIENT_DEV_URL}; falling back to built assets`,
+  );
+  return false;
 }
 
-function getUpstreamHttpUrl(requestUrl: URL): string {
-  const upstreamPath = requestUrl.pathname.replace(
-    new RegExp(`^${OPENCHAMBER_PROXY_BASE}`),
-    "",
-  ) || "/";
-  return new URL(upstreamPath + requestUrl.search, OPENCHAMBER_URL).toString();
+async function readRequestBody(request: Request): Promise<BodyInit | undefined> {
+  if (request.method === "GET" || request.method === "HEAD") {
+    return undefined;
+  }
+
+  const buffer = await request.arrayBuffer();
+  return buffer.byteLength > 0 ? buffer : undefined;
 }
 
 function getContentType(filePath: string): string {
@@ -199,7 +118,10 @@ function getContentType(filePath: string): string {
   }
 }
 
-async function serveStaticModalClient(requestUrl: URL, staticRoot: string): Promise<Response> {
+async function serveStaticModalClient(
+  requestUrl: URL,
+  staticRoot: string,
+): Promise<Response | null> {
   let relativePath = requestUrl.pathname;
   if (!relativePath || relativePath === "/") {
     relativePath = "/index.html";
@@ -207,7 +129,7 @@ async function serveStaticModalClient(requestUrl: URL, staticRoot: string): Prom
 
   let resolvedPath = path.resolve(staticRoot, `.${relativePath}`);
   if (!resolvedPath.startsWith(staticRoot)) {
-    return new Response("Not found", { status: 404 });
+    return null;
   }
 
   const hasExtension = path.extname(resolvedPath).length > 0;
@@ -215,7 +137,7 @@ async function serveStaticModalClient(requestUrl: URL, staticRoot: string): Prom
     if (!hasExtension) {
       resolvedPath = path.join(staticRoot, "index.html");
     } else {
-      return new Response("Not found", { status: 404 });
+      return null;
     }
   }
 
@@ -235,62 +157,20 @@ async function proxyModalClientRequest(request: Request, requestUrl: URL): Promi
   const headers = new Headers(request.headers);
   headers.set("host", upstreamUrl.host);
   headers.set("origin", upstreamUrl.origin);
+  headers.delete("accept-encoding");
+  const body = await readRequestBody(request);
+
   const proxiedRequest = new Request(upstreamUrl, {
     method: request.method,
     headers,
-    body: request.body,
-    duplex: "half",
-    signal: withTimeout(PROXY_TIMEOUT_MS),
-  });
-
-  return fetch(proxiedRequest);
-}
-
-function rewriteOpenChamberHtml(html: string): string {
-  const prefixed = html.replace(
-    /\b(href|src|action|content)=("|')\/(?!openchamber(?:\/|["']))/g,
-    (_match, attr, quote) => `${attr}=${quote}${OPENCHAMBER_PROXY_BASE}/`,
-  );
-
-  if (prefixed.includes("__MODAL_OPENCHAMBER_PROXY_PATCH__")) {
-    return prefixed;
-  }
-
-  const injection = `<script id="__MODAL_OPENCHAMBER_PROXY_PATCH__">${OPENCHAMBER_RUNTIME_PATCH}</script>`;
-  if (prefixed.includes("</head>")) {
-    return prefixed.replace("</head>", `${injection}</head>`);
-  }
-
-  return `${injection}${prefixed}`;
-}
-
-async function proxyOpenChamberRequest(request: Request, requestUrl: URL): Promise<Response> {
-  const upstreamUrl = getUpstreamHttpUrl(requestUrl);
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("host", new URL(OPENCHAMBER_URL).host);
-  requestHeaders.set("origin", new URL(OPENCHAMBER_URL).origin);
-
-  const proxiedRequest = new Request(upstreamUrl, {
-    method: request.method,
-    headers: requestHeaders,
-    body: request.body,
-    duplex: "half",
+    body,
     signal: withTimeout(PROXY_TIMEOUT_MS),
   });
 
   const upstreamResponse = await fetch(proxiedRequest);
   const responseHeaders = new Headers(upstreamResponse.headers);
   responseHeaders.delete("content-length");
-
-  const contentType = responseHeaders.get("content-type") || "";
-  if (contentType.includes("text/html")) {
-    const html = await upstreamResponse.text();
-    return new Response(rewriteOpenChamberHtml(html), {
-      status: upstreamResponse.status,
-      statusText: upstreamResponse.statusText,
-      headers: responseHeaders,
-    });
-  }
+  responseHeaders.delete("content-encoding");
 
   return new Response(upstreamResponse.body, {
     status: upstreamResponse.status,
@@ -299,94 +179,50 @@ async function proxyOpenChamberRequest(request: Request, requestUrl: URL): Promi
   });
 }
 
+async function resolveMainAppRequest(
+  request: Request,
+  requestUrl: URL,
+  useDevServer: boolean,
+  staticRoot: string | null,
+): Promise<Response> {
+  if (useDevServer) {
+    return proxyModalClientRequest(request, requestUrl);
+  }
+
+  const staticResponse = staticRoot
+    ? await serveStaticModalClient(requestUrl, staticRoot)
+    : null;
+  if (staticResponse) {
+    return staticResponse;
+  }
+
+  return new Response("Not Found", { status: 404 });
+}
+
 export async function startAppServer(): Promise<string> {
   if (appServer) {
     return MODAL_APP_SERVER_URL;
   }
 
-  const useDevServer = await isModalClientDevServerReachable();
+  const useDevServer = await waitForModalClientDevServer();
   const staticRoot = useDevServer ? null : resolveStaticRoot();
 
-  appServer = Bun.serve<ProxyWebSocketData>({
+  appServer = Bun.serve({
     hostname: "127.0.0.1",
     port: MODAL_APP_SERVER_PORT,
     idleTimeout: 120,
-    fetch(request, server) {
+    fetch(request) {
       const requestUrl = new URL(request.url);
       const isWebSocketUpgrade =
         request.headers.get("upgrade")?.toLowerCase() === "websocket";
 
-      if (requestUrl.pathname === OPENCHAMBER_PROXY_BASE) {
-        return Response.redirect(`${MODAL_APP_SERVER_URL}${OPENCHAMBER_PROXY_BASE}/`, 302);
-      }
-
-      if (requestUrl.pathname.startsWith(OPENCHAMBER_PROXY_BASE)) {
-        if (!isWebSocketUpgrade) {
-          return proxyOpenChamberRequest(request, requestUrl);
-        }
-
-        const protocols = (request.headers.get("sec-websocket-protocol") || "")
-          .split(",")
-          .map(value => value.trim())
-          .filter(Boolean);
-        if (
-          server.upgrade(request, {
-            data: {
-              upstream: null,
-              upstreamUrl: getUpstreamWebSocketUrl(requestUrl),
-              protocols,
-            },
-          })
-        ) {
-          return;
-        }
-
-        return new Response("WebSocket upgrade failed", { status: 500 });
-      }
-
       if (isWebSocketUpgrade) {
-        return new Response("Modal client websocket upgrades are not supported", {
+        return new Response("WebSocket upgrades are not supported", {
           status: 400,
         });
       }
 
-      return useDevServer
-        ? proxyModalClientRequest(request, requestUrl)
-        : serveStaticModalClient(requestUrl, staticRoot!);
-    },
-    websocket: {
-      open(ws) {
-        const upstream = new WebSocket(
-          ws.data.protocols.length > 0 ? ws.data.upstreamUrl : ws.data.upstreamUrl,
-          ws.data.protocols.length > 0 ? ws.data.protocols : undefined,
-        );
-        upstream.binaryType = "arraybuffer";
-
-        upstream.onopen = () => {
-          ws.data.upstream = upstream;
-        };
-        upstream.onmessage = event => {
-          ws.send(event.data);
-        };
-        upstream.onerror = () => {
-          ws.close(1011, "Upstream websocket error");
-        };
-        upstream.onclose = event => {
-          if (ws.readyState === 1) {
-            ws.close(event.code || 1000, event.reason || undefined);
-          }
-        };
-      },
-      message(ws, message) {
-        if (ws.data.upstream?.readyState === WebSocket.OPEN) {
-          ws.data.upstream.send(message);
-        }
-      },
-      close(ws, code, reason) {
-        if (ws.data.upstream && ws.data.upstream.readyState < WebSocket.CLOSING) {
-          ws.data.upstream.close(code, reason);
-        }
-      },
+      return resolveMainAppRequest(request, requestUrl, useDevServer, staticRoot);
     },
   });
 

@@ -1,6 +1,7 @@
 import Electrobun, { BrowserWindow, BrowserView } from "electrobun/bun";
+import fs from "node:fs";
+import path from "node:path";
 import {
-  MODAL_APP_SERVER_URL,
   OPENCHAMBER_URL,
   RELAY_BASE_URL,
   SESSION_SERVICE_BASE_URL,
@@ -22,17 +23,46 @@ import {
 import { startAppServer, stopAppServer } from "./app-server";
 import { runFullSetup, checkAllDependencies } from "./setup";
 
-const WINDOW_TITLE = "Modal Desktop";
+const WINDOW_TITLE = "Openmodal";
 
-/**
- * Show the setup wizard window and wait for the user to complete setup.
- * Returns a promise that resolves when setup is complete.
- */
+function resetEmptyDevCefPartition(): void {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (!localAppData) {
+    return;
+  }
+
+  const partitionPath = path.join(
+    localAppData,
+    "com.adu.modal.desktop",
+    "dev",
+    "CEF",
+    "Partitions",
+    "default",
+  );
+
+  try {
+    if (!fs.existsSync(partitionPath)) {
+      return;
+    }
+
+    const entries = fs.readdirSync(partitionPath);
+    if (entries.length > 0) {
+      return;
+    }
+
+    fs.rmSync(partitionPath, { recursive: true, force: true });
+    console.log(
+      `[desktop-shell] removed empty CEF partition directory so it can be recreated: ${partitionPath}`,
+    );
+  } catch (error) {
+    console.warn("[desktop-shell] failed to reset empty CEF partition", error);
+  }
+}
+
 async function runSetupWizard(): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    // Define RPC handlers for the setup view
     const setupRPC = BrowserView.defineRPC<SetupViewRPCType>({
-      maxRequestTime: 300_000, // Long timeout for install steps
+      maxRequestTime: 300_000,
       handlers: {
         requests: {
           submitApiKey: ({ key, hostUrl, supabaseAnonKey }) => {
@@ -46,10 +76,8 @@ async function runSetupWizard(): Promise<void> {
               saveConfig(config);
               console.log("[desktop-shell] API key saved to config");
 
-              // Send completion signal to the UI
               setTimeout(() => {
                 setupWin.webview.rpc.send.setupComplete({});
-                // Close the setup window after a short delay for the animation
                 setTimeout(() => {
                   setupWin.close();
                   resolve();
@@ -72,9 +100,8 @@ async function runSetupWizard(): Promise<void> {
       },
     });
 
-    // Create the setup window
     const setupWin = new BrowserWindow({
-      title: "Modal Desktop — Setup",
+      title: "Modal Desktop - Setup",
       url: "views://setupview/index.html",
       renderer: "cef",
       frame: {
@@ -87,10 +114,8 @@ async function runSetupWizard(): Promise<void> {
       rpc: setupRPC,
     });
 
-    // Wait for the webview to be ready, then start the setup process
     setupWin.webview.on("dom-ready", async () => {
       try {
-        // Run dependency checks and installations
         await runFullSetup((progress) => {
           setupWin.webview.rpc.send.setupProgress({
             step: progress.step,
@@ -100,7 +125,6 @@ async function runSetupWizard(): Promise<void> {
           });
         });
 
-        // Check if API key is already configured
         const config = loadConfig();
         if (config.geminiApiKey) {
           config.setupComplete = true;
@@ -113,7 +137,6 @@ async function runSetupWizard(): Promise<void> {
             resolve();
           }, 1500);
         } else {
-          // Show the API key input
           setupWin.webview.rpc.send.showKeyInput({});
         }
       } catch (err) {
@@ -122,16 +145,10 @@ async function runSetupWizard(): Promise<void> {
         setupWin.webview.rpc.send.setupError({ message: msg });
       }
     });
-
-    setupWin.on("close", () => {
-      // If the window is closed without completing setup, reject
-      // (resolve would have been called already if setup completed)
-    });
   });
 }
 
 async function main(): Promise<void> {
-  // Check if first-run setup is needed
   const needsSetup = !isSetupComplete();
 
   if (needsSetup) {
@@ -140,28 +157,24 @@ async function main(): Promise<void> {
       await runSetupWizard();
     } catch (err) {
       console.error("[desktop-shell] setup failed or skipped:", err);
-      // Still try to continue even if setup was skipped
     }
   } else {
     console.log("[desktop-shell] setup already complete");
-    // Verify deps are still installed (quick check, no UI)
     const status = await checkAllDependencies();
     if (!status.allInstalled) {
       console.warn("[desktop-shell] some dependencies missing, running setup wizard...");
       try {
         await runSetupWizard();
       } catch {
-        // Continue anyway
+        // Continue anyway.
       }
     }
   }
 
-  // Load the Gemini API key for child processes
   const geminiKey = getGeminiApiKey();
   const servicePaths = getSessionServiceRuntimePaths();
 
-  // Start session service with runtime paths under the user's config directory.
-  await startSessionService({
+  const sessionServiceStartup = startSessionService({
     projectRoot: servicePaths.projectRoot,
     chatsDir: servicePaths.chatsDir,
     identityPath: servicePaths.identityPath,
@@ -172,44 +185,50 @@ async function main(): Promise<void> {
     },
   });
 
-  // Run openchamber (one-shot)
-  try {
-    await startOpenChamber({ GEMINI_API_KEY: geminiKey });
-  } catch (err) {
+  const openChamberStartup = startOpenChamber({
+    GEMINI_API_KEY: geminiKey,
+  }).catch((err) => {
     console.warn("[desktop-shell] openchamber start failed:", err);
-    // Non-fatal — continue to open the main window
-  }
+  });
 
-  const openChamberReady = await waitForOpenChamber(OPENCHAMBER_URL);
+  const [appServerUrl, openChamberReady] = await Promise.all([
+    startAppServer(),
+    waitForOpenChamber(OPENCHAMBER_URL),
+    sessionServiceStartup,
+  ]).then(([resolvedAppServerUrl, resolvedOpenChamberReady]) => [
+    resolvedAppServerUrl,
+    resolvedOpenChamberReady,
+  ]);
+
   if (!openChamberReady) {
-    console.warn(
-      `[desktop-shell] openchamber was still unreachable after retries: ${OPENCHAMBER_URL}`,
+    throw new Error(
+      `OpenChamber did not become reachable after retries: ${OPENCHAMBER_URL}`,
     );
   }
 
-  const url = `${await startAppServer()}/`;
+  void openChamberStartup;
+
+  const url = `${appServerUrl}/`;
   console.log(`[desktop-shell] using local app server: ${url}`);
 
-  // Build a preload script that injects runtime config into the browser
-  // This makes the Gemini key and other settings available to modal-client
-  // without needing them baked in at Vite build time
   const config = loadConfig();
   const preloadConfig: Record<string, string> = {
     GEMINI_API_KEY: config.geminiApiKey,
     SESSION_API_BASE: SESSION_SERVICE_BASE_URL,
-    MODAL_APP_SERVER_URL,
     OPENCHAMBER_URL,
   };
-  // Only inject optional keys if the user configured them
   if (config.hostUrl) preloadConfig.HOST_URL = config.hostUrl;
   if (config.supabaseAnonKey) preloadConfig.SUPABASE_ANON_KEY = config.supabaseAnonKey;
 
   const preloadScript = `window.__MODAL_CONFIG__ = ${JSON.stringify(preloadConfig)};`;
 
+  resetEmptyDevCefPartition();
+
   const win = new BrowserWindow({
     title: WINDOW_TITLE,
     url,
     renderer: "cef",
+    hidden: true,
     frame: {
       width: 1440,
       height: 900,
@@ -220,29 +239,50 @@ async function main(): Promise<void> {
     preload: preloadScript,
   });
 
+  win.webview.on("dom-ready", () => {
+    let didShowWindow = false;
+
+    const revealWindow = () => {
+      if (didShowWindow) {
+        return;
+      }
+      didShowWindow = true;
+      win.show();
+    };
+
+    const applyInitialWindowLayout = () => {
+      const frame = win.getFrame();
+      win.setFrame(frame.x, frame.y, frame.width, frame.height + 1);
+      setTimeout(() => {
+        win.setFrame(frame.x, frame.y, frame.width, frame.height);
+      }, 0);
+    };
+
+    applyInitialWindowLayout();
+    setTimeout(applyInitialWindowLayout, 120);
+    setTimeout(applyInitialWindowLayout, 320);
+    setTimeout(revealWindow, 420);
+  });
+
   win.on("close", () => {
     console.log("[desktop-shell] main window closed");
   });
 }
 
-// ─── Shutdown Lifecycle ───
 Electrobun.events.on("before-quit", async () => {
   console.log("[desktop-shell] shutting down...");
 
-  // Stop openchamber first (one-shot command)
   try {
     await stopOpenChamber();
   } catch (err) {
     console.warn("[desktop-shell] openchamber stop error:", err);
   }
 
-  // Stop the session service
   await stopSessionService();
   await stopAppServer();
 });
 
-// ─── Entry Point ───
-main().catch(error => {
+main().catch((error) => {
   console.error("[desktop-shell] fatal error", error);
   void stopAppServer();
   void stopSessionService();

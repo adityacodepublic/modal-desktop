@@ -1,3 +1,5 @@
+import { runOpenChamberJs } from "@/lib/openchamber-bridge";
+
 export type AgentUiActionName = "click" | "full_write" | "key";
 
 export type AgentUiActionInput =
@@ -549,4 +551,10 @@ export function interactAgentUi(
   targetDocument: Document = document,
 ): Promise<AgentUiActionResult> {
   return invokeAgentUiAction(args, targetDocument);
+}
+
+export async function runOpenChamberDom<T = unknown>(
+  source: string,
+): Promise<T> {
+  return runOpenChamberJs<T>(source);
 }
