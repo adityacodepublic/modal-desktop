@@ -221,6 +221,21 @@ interface AccountResponse {
   balance: number;
 }
 
+type IssuedFinancialRecord = {
+  user_id: number | string;
+  provider_name: string;
+  type: string;
+  financial_product_type: string;
+  amount: number;
+  category: string;
+  tenure: string;
+};
+
+type ComplaintRecord = {
+  user_id: number;
+  complaints: string;
+};
+
 async function performTransaction(
   userId: number,
   amount: number,
@@ -415,7 +430,9 @@ export async function issueFinancial(
   }
 }
 
-export const fetchIssuedLoans = async (userId: number): Promise<any> => {
+export const fetchIssuedLoans = async (
+  userId: number,
+): Promise<IssuedFinancialRecord[] | string | { error: unknown }> => {
   try {
     const response = await axios.get(
       `${SUPABASE_URL}/rest/v1/issued_financials?user_id=eq.${userId}`,
@@ -432,8 +449,9 @@ export const fetchIssuedLoans = async (userId: number): Promise<any> => {
     } else {
       return "Error fetching issued loan and schemes data.";
     }
-  } catch (error: any) {
-    console.error("Error fetching financial records:", error.message || error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : error;
+    console.error("Error fetching financial records:", message);
     return { error };
   }
 };
@@ -441,9 +459,9 @@ export const fetchIssuedLoans = async (userId: number): Promise<any> => {
 export const addComplaint = async (
   userId: number,
   complaintText: string,
-): Promise<any> => {
+): Promise<number | { error: string }> => {
   try {
-    const complaintData = {
+    const complaintData: ComplaintRecord = {
       user_id: userId,
       complaints: complaintText,
     };

@@ -1,4 +1,4 @@
-import { GoogleGenAI, type LiveServerMessage, Modality } from "@google/genai";
+import { GoogleGenAI, Modality } from "@google/genai";
 import { readFile } from "node:fs/promises";
 
 const API_KEY = process.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
@@ -101,7 +101,7 @@ async function runScenario(
       onopen: () => {
         console.log(`[${scenario}][${speed}x][#${run}] open`);
       },
-      onmessage: (_msg: LiveServerMessage) => {
+      onmessage: () => {
         serverMessages += 1;
       },
       onerror: (event: unknown) => {

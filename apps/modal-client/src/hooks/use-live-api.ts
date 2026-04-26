@@ -6,6 +6,8 @@ import { audioContext } from "@/lib/live/chat-utils";
 import VolMeterWorket from "../lib/worklets/vol-meter";
 import { LiveConnectConfig, LiveServerSessionResumptionUpdate } from "@google/genai";
 
+type VolumeMeterEvent = MessageEvent<{ volume?: number }>;
+
 export type UseLiveAPIResults = {
   client: GenAILiveClient;
   setConfig: (config: LiveConnectConfig) => void;
@@ -57,7 +59,7 @@ export function useLiveAPI(options: LiveClientOptions): UseLiveAPIResults {
       audioContext({ id: "audio-out" }).then((audioCtx: AudioContext) => {
         audioStreamerRef.current = new AudioStreamer(audioCtx);
         audioStreamerRef.current
-          .addWorklet<any>("vumeter-out", VolMeterWorket, (ev: any) => {
+          .addWorklet("vumeter-out", VolMeterWorket, (ev: VolumeMeterEvent) => {
             const nextVolume = Number(ev.data.volume ?? 0);
             const now = performance.now();
             const shouldUpdateUI =

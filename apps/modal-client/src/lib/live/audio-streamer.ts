@@ -12,7 +12,7 @@ export class AudioStreamer {
 
   constructor(public context: AudioContext) {}
 
-  async addWorklet<T extends (d: any) => void>(
+  async addWorklet<T extends (event: MessageEvent) => void>(
     workletName: string,
     workletSrc: string,
     handler: T,

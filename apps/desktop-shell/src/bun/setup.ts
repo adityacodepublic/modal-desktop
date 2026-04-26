@@ -123,12 +123,12 @@ export async function installBun(): Promise<void> {
 
 /** Install the global npm packages via bun. */
 export async function installGlobalPackages(): Promise<void> {
-  console.log("[setup] Installing global packages: opencode-ai, @gitcodepublic/openmodal@latest ...");
+  console.log("[setup] Installing global packages: opencode-ai, @openchamber/web ...");
   const code = await execCommand("bun", [
     "install",
     "-g",
     "opencode-ai",
-    "@gitcodepublic/openmodal@latest",
+    "@openchamber/web",
   ]);
 
   if (code !== 0) {
@@ -210,7 +210,7 @@ export async function runFullSetup(
     });
   }
 
-  // Step 2: Check opencode & openmodal
+  // Step 2: Check opencode & openchamber
   onProgress({ step: "check-opencode", label: "Checking OpenCode...", status: "running" });
   status = await checkAllDependencies();
 
@@ -219,6 +219,9 @@ export async function runFullSetup(
     try {
       await installGlobalPackages();
       onProgress({ step: "install-packages", label: "Packages installed", status: "success" });
+      status = await checkAllDependencies();
+      onProgress({ step: "check-opencode", label: `OpenCode v${status.opencode.version}`, status: "success" });
+      onProgress({ step: "check-openchamber", label: `OpenChamber v${status.openchamber.version}`, status: "success" });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       onProgress({ step: "install-packages", label: "Package installation failed", status: "error", detail: msg });
@@ -226,7 +229,7 @@ export async function runFullSetup(
     }
   } else {
     onProgress({ step: "check-opencode", label: `OpenCode v${status.opencode.version}`, status: "success" });
-    onProgress({ step: "check-openchamber", label: `OpenModal v${status.openchamber.version}`, status: "success" });
+    onProgress({ step: "check-openchamber", label: `OpenChamber v${status.openchamber.version}`, status: "success" });
   }
 
   // Step 3: Configure AGENTS.md

@@ -15,7 +15,9 @@ import {
   p2pTransfer,
 } from "./functions";
 
-export const bankingFunctionsMap: Record<string, any> = {
+type BankingFunction = (args: unknown) => unknown;
+
+export const bankingFunctionsMap: Record<string, BankingFunction> = {
   fetchUserData: (args: { userId: number }) => {
     return fetchBankDetails(args.userId);
   },

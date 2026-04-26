@@ -24,13 +24,13 @@ async function isOpenChamberReachable(url: string): Promise<boolean> {
 }
 
 /**
- * Run `openchamber` as a one-shot command.
+ * Run `openchamber -p 39200` as a one-shot command.
  * This starts the OpenChamber service/environment.
  */
 export async function startOpenChamber(env?: Record<string, string>): Promise<void> {
-  console.log("[desktop-shell] running: openchamber");
+  console.log("[desktop-shell] running: openchamber -p 39200");
   return new Promise((resolve, reject) => {
-    const proc = spawn("openchamber", [], {
+    const proc = spawn("openchamber", ["-p", "39200"], {
       stdio: "inherit",
       shell: true,
       env: { ...process.env, ...env },

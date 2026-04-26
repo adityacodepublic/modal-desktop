@@ -1,7 +1,9 @@
 import { type FunctionDeclaration, Type } from "@google/genai";
 import { interactAgentUi, listAgentUi } from "./functions";
 
-export const agentUiFunctionsMap: Record<string, any> = {
+type AgentUiFunction = (args?: unknown) => unknown;
+
+export const agentUiFunctionsMap: Record<string, AgentUiFunction> = {
   list_agent_ui: () => {
     return listAgentUi(document);
   },

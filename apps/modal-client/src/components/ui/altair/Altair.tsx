@@ -8,6 +8,10 @@ import {
   Type,
 } from "@google/genai";
 
+type AltairToolArgs = {
+  json_graph?: string;
+};
+
 const declaration: FunctionDeclaration = {
   name: "render_altair",
   description: "Displays an altair graph in json format.",
@@ -48,7 +52,7 @@ function AltairComponent() {
         { functionDeclarations: [declaration] },
       ],
     });
-  }, [setConfig]);
+  }, [setConfig, setModel]);
 
   useEffect(() => {
     const onToolCall = (toolCall: LiveServerToolCall) => {
@@ -57,8 +61,10 @@ function AltairComponent() {
         (fc) => fc.name === declaration.name,
       );
       if (fc) {
-        const str = (fc.args as any).json_graph;
-        setJSONString(str);
+        const args = fc.args as AltairToolArgs | undefined;
+        if (typeof args?.json_graph === "string") {
+          setJSONString(args.json_graph);
+        }
       }
       // send data for the response of your tool call
       // in this case Im just saying it was successful
