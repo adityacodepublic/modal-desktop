@@ -23,6 +23,25 @@ function getBridge(): ElectrobunInternalBridge | null {
   return candidate ?? null;
 }
 
+function postElectrobunMessage(id: string, payload: unknown) {
+  const bridge = getBridge();
+  if (!bridge) {
+    return false;
+  }
+
+  bridge.postMessage(
+    JSON.stringify([
+      JSON.stringify({
+        type: "message",
+        id,
+        payload,
+      }),
+    ]),
+  );
+
+  return true;
+}
+
 function getMasks(element: PatchedElectrobunWebviewElement) {
   const rect = element.getBoundingClientRect();
   const masks: Array<{ x: number; y: number; width: number; height: number }> = [];
@@ -52,11 +71,6 @@ function sendScaledResize(element: PatchedElectrobunWebviewElement) {
     return;
   }
 
-  const bridge = getBridge();
-  if (!bridge) {
-    return;
-  }
-
   const rect = element.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) {
     return;
@@ -78,17 +92,31 @@ function sendScaledResize(element: PatchedElectrobunWebviewElement) {
         height: rect.height,
       };
 
-  const payload = {
-    type: "message",
-    id: "webviewTagResize",
-    payload: {
-      id: element.webviewId,
-      frame,
-      masks: JSON.stringify(getMasks(element)),
-    },
-  };
+  void postElectrobunMessage("webviewTagResize", {
+    id: element.webviewId,
+    frame,
+    masks: JSON.stringify(getMasks(element)),
+  });
+}
 
-  bridge.postMessage(JSON.stringify([JSON.stringify(payload)]));
+export function syncElectrobunWebviewPreload(
+  element: PatchedElectrobunWebviewElement,
+  preload: string,
+) {
+  if (!preload) {
+    return false;
+  }
+
+  element.preload = preload;
+
+  if (element.webviewId === null) {
+    return false;
+  }
+
+  return postElectrobunMessage("webviewTagUpdatePreload", {
+    id: element.webviewId,
+    preload,
+  });
 }
 
 function patchElectrobunWebviewPrototype() {
