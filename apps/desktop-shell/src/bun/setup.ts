@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, copyFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
+import { fileURLToPath } from "node:url";
 
 export interface DependencyStatus {
   installed: boolean;
@@ -142,9 +143,92 @@ export async function installGlobalPackages(): Promise<void> {
 
 const AGENTS_MD_DIR = join(homedir(), ".config", "opencode");
 const AGENTS_MD_PATH = join(AGENTS_MD_DIR, "AGENTS.md");
+const OPENCHAMBER_CONFIG_DIR = join(homedir(), ".config", "openchamber");
+const OPENCHAMBER_SETTINGS_PATH = join(OPENCHAMBER_CONFIG_DIR, "settings.json");
+const OPENCHAMBER_THEMES_DIR = join(OPENCHAMBER_CONFIG_DIR, "themes");
+const OPENCHAMBER_THEME_FILES = [
+  "openchamber-dawn-light.json",
+  "openchamber-dawn-dark.json",
+] as const;
+const OPENCHAMBER_THEME_DEFAULTS = {
+  themeMode: "light",
+  useSystemTheme: false,
+  themeVariant: "light",
+  themeId: "openchamber-dawn-light",
+  lightThemeId: "openchamber-dawn-light",
+  darkThemeId: "openchamber-dawn-dark",
+  splashBgLight: "#F2F7FA",
+  splashFgLight: "#0F172A",
+  splashBgDark: "#151210",
+  splashFgDark: "#D4CDC2",
+} as const;
 
 const AGENTS_DOWNLOADS_INSTRUCTION =
   'For any final file created as task output, also save a copy in the Downloads folder (usually %USERPROFILE%\\Downloads) and return the full file path of that copy to the user.';
+
+function getSourceDir(): string {
+  return dirname(fileURLToPath(import.meta.url));
+}
+
+function resolveBundledThemeFile(themeFile: (typeof OPENCHAMBER_THEME_FILES)[number]): string {
+  const sourceDir = getSourceDir();
+  const candidates = [
+    resolve(sourceDir, "../themes", themeFile),
+    resolve(process.cwd(), "src/themes", themeFile),
+  ];
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error(`Bundled OpenChamber theme asset not found: ${themeFile}`);
+}
+
+function ensureOpenChamberThemesAndDefaults(): void {
+  if (!existsSync(OPENCHAMBER_CONFIG_DIR)) {
+    mkdirSync(OPENCHAMBER_CONFIG_DIR, { recursive: true });
+  }
+
+  if (!existsSync(OPENCHAMBER_THEMES_DIR)) {
+    mkdirSync(OPENCHAMBER_THEMES_DIR, { recursive: true });
+  }
+
+  for (const themeFile of OPENCHAMBER_THEME_FILES) {
+    const sourcePath = resolveBundledThemeFile(themeFile);
+    const destinationPath = join(OPENCHAMBER_THEMES_DIR, themeFile);
+    copyFileSync(sourcePath, destinationPath);
+  }
+
+  let settings: Record<string, unknown> = {};
+
+  if (existsSync(OPENCHAMBER_SETTINGS_PATH)) {
+    try {
+      const parsed = JSON.parse(readFileSync(OPENCHAMBER_SETTINGS_PATH, "utf-8"));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        settings = parsed as Record<string, unknown>;
+      }
+    } catch (error) {
+      console.warn(
+        `[setup] Failed to parse existing OpenChamber settings at ${OPENCHAMBER_SETTINGS_PATH}; rewriting theme defaults`,
+        error,
+      );
+    }
+  }
+
+  const updatedSettings = {
+    ...settings,
+    ...OPENCHAMBER_THEME_DEFAULTS,
+  };
+
+  writeFileSync(
+    OPENCHAMBER_SETTINGS_PATH,
+    `${JSON.stringify(updatedSettings, null, 2)}\n`,
+    "utf-8",
+  );
+  console.log("[setup] OpenChamber custom themes installed and default theme configured");
+}
 
 /**
  * Ensure ~/.config/opencode/AGENTS.md exists and contains the
@@ -230,6 +314,13 @@ export async function runFullSetup(
   } else {
     onProgress({ step: "check-opencode", label: `OpenCode v${status.opencode.version}`, status: "success" });
     onProgress({ step: "check-openchamber", label: `OpenChamber v${status.openchamber.version}`, status: "success" });
+  }
+
+  try {
+    ensureOpenChamberThemesAndDefaults();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn("[setup] OpenChamber theme setup failed:", msg);
   }
 
   // Step 3: Configure AGENTS.md

@@ -19,6 +19,7 @@ export default {
       },
     },
     copy: {
+      "src/themes": "themes",
       "../modal-client/dist/index.html": "views/mainview/index.html",
       "../modal-client/dist/assets": "views/mainview/assets",
       "../modal-client/dist/icons": "views/mainview/icons",
