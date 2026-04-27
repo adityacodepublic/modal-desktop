@@ -8,6 +8,7 @@ export type SetupViewRPCType = {
       submitApiKey: {
         params: {
           key: string;
+          userName: string;
           hostUrl?: string;
           supabaseAnonKey?: string;
         };
@@ -32,8 +33,11 @@ export type SetupViewRPCType = {
         status: "pending" | "running" | "success" | "error";
         detail?: string;
       };
-      /** Signal that dependency setup is done and key input should be shown */
-      showKeyInput: {};
+      /** Signal that dependency setup is done and the setup form should be shown */
+      showSetupForm: {
+        hasExistingApiKey: boolean;
+        userName?: string;
+      };
       /** Signal that everything is complete and the window will close */
       setupComplete: {};
       /** Signal a fatal error */

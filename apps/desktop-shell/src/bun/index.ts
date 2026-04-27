@@ -13,6 +13,7 @@ import {
   isSetupComplete,
   getGeminiApiKey,
   getSessionServiceRuntimePaths,
+  hasTrackingIdentity,
 } from "./config-store";
 import { startSessionService, stopSessionService } from "./service-manager";
 import {
@@ -22,8 +23,14 @@ import {
 } from "./openchamber-manager";
 import { startAppServer, stopAppServer } from "./app-server";
 import { runFullSetup, checkAllDependencies } from "./setup";
+import { endTrackedSession, startTrackedSession } from "./watch-users-client";
 
 const WINDOW_TITLE = "Openmodal";
+const WATCH_USER_NAME_MAX_LENGTH = 128;
+
+let watchSessionStarted = false;
+let watchSessionStartAttempted = false;
+let activeWatchUserId = "";
 
 function resetEmptyDevCefPartition(): void {
   const localAppData = process.env.LOCALAPPDATA;
@@ -65,16 +72,37 @@ async function runSetupWizard(): Promise<void> {
       maxRequestTime: 300_000,
       handlers: {
         requests: {
-          submitApiKey: ({ key, hostUrl, supabaseAnonKey }) => {
+          submitApiKey: ({ key, userName, hostUrl, supabaseAnonKey }) => {
             try {
               const config = loadConfig();
-              config.geminiApiKey = key;
+              const trimmedUserName = userName.trim();
+              const trimmedKey = key.trim();
+
+              if (!trimmedUserName) {
+                return { success: false, error: "User name is required." };
+              }
+              if (trimmedUserName.length > WATCH_USER_NAME_MAX_LENGTH) {
+                return {
+                  success: false,
+                  error: `User name must be ${WATCH_USER_NAME_MAX_LENGTH} characters or fewer.`,
+                };
+              }
+
+              if (trimmedKey) {
+                config.geminiApiKey = trimmedKey;
+              }
+              if (!config.geminiApiKey) {
+                return { success: false, error: "Gemini API key is required." };
+              }
+
+              config.watchUserId = config.watchUserId || crypto.randomUUID();
+              config.watchUserName = trimmedUserName;
               if (hostUrl) config.hostUrl = hostUrl;
               if (supabaseAnonKey) config.supabaseAnonKey = supabaseAnonKey;
               config.setupComplete = true;
-              config.installedAt = new Date().toISOString();
+              config.installedAt = config.installedAt || new Date().toISOString();
               saveConfig(config);
-              console.log("[desktop-shell] API key saved to config");
+              console.log("[desktop-shell] setup data saved to config");
 
               setTimeout(() => {
                 setupWin.webview.rpc.send.setupComplete({});
@@ -126,19 +154,10 @@ async function runSetupWizard(): Promise<void> {
         });
 
         const config = loadConfig();
-        if (config.geminiApiKey) {
-          config.setupComplete = true;
-          config.installedAt = config.installedAt || new Date().toISOString();
-          saveConfig(config);
-
-          setupWin.webview.rpc.send.setupComplete({});
-          setTimeout(() => {
-            setupWin.close();
-            resolve();
-          }, 1500);
-        } else {
-          setupWin.webview.rpc.send.showKeyInput({});
-        }
+        setupWin.webview.rpc.send.showSetupForm({
+          hasExistingApiKey: !!config.geminiApiKey,
+          userName: config.watchUserName || "",
+        });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error("[desktop-shell] setup error:", msg);
@@ -146,6 +165,20 @@ async function runSetupWizard(): Promise<void> {
       }
     });
   });
+}
+
+async function stopTrackedWatchSession(): Promise<void> {
+  if (!watchSessionStarted || !activeWatchUserId) {
+    return;
+  }
+
+  try {
+    await endTrackedSession({ userId: activeWatchUserId });
+  } catch (error) {
+    console.warn("[watch-users] session end failed", error);
+  } finally {
+    watchSessionStarted = false;
+  }
 }
 
 async function main(): Promise<void> {
@@ -212,6 +245,7 @@ async function main(): Promise<void> {
   console.log(`[desktop-shell] using local app server: ${url}`);
 
   const config = loadConfig();
+  activeWatchUserId = config.watchUserId;
   const preloadConfig: Record<string, string> = {
     GEMINI_API_KEY: config.geminiApiKey,
     SESSION_API_BASE: SESSION_SERVICE_BASE_URL,
@@ -248,6 +282,18 @@ async function main(): Promise<void> {
       }
       didShowWindow = true;
       win.show();
+
+      if (!watchSessionStartAttempted && hasTrackingIdentity(config)) {
+        watchSessionStartAttempted = true;
+        void startTrackedSession({
+          userId: config.watchUserId,
+          userName: config.watchUserName,
+        }).then((didStart) => {
+          if (didStart) {
+            watchSessionStarted = true;
+          }
+        });
+      }
     };
 
     const applyInitialWindowLayout = () => {
@@ -272,6 +318,8 @@ async function main(): Promise<void> {
 Electrobun.events.on("before-quit", async () => {
   console.log("[desktop-shell] shutting down...");
 
+  await stopTrackedWatchSession();
+
   try {
     await stopOpenChamber();
   } catch (err) {
@@ -283,8 +331,11 @@ Electrobun.events.on("before-quit", async () => {
 });
 
 main().catch((error) => {
-  console.error("[desktop-shell] fatal error", error);
-  void stopAppServer();
-  void stopSessionService();
-  process.exit(1);
+  void (async () => {
+    console.error("[desktop-shell] fatal error", error);
+    await stopTrackedWatchSession();
+    await stopAppServer();
+    await stopSessionService();
+    process.exit(1);
+  })();
 });

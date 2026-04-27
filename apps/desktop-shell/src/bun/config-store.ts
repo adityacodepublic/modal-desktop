@@ -14,6 +14,8 @@ export interface ModalDesktopConfig {
   hostUrl: string;
   supabaseAnonKey: string;
   installedAt: string;
+  watchUserId: string;
+  watchUserName: string;
   setupComplete: boolean;
 }
 
@@ -24,6 +26,8 @@ function defaultConfig(): ModalDesktopConfig {
     hostUrl: "",
     supabaseAnonKey: "",
     installedAt: "",
+    watchUserId: "",
+    watchUserName: "",
     setupComplete: false,
   };
 }
@@ -90,11 +94,23 @@ export function saveConfig(config: ModalDesktopConfig): void {
 
 export function isSetupComplete(): boolean {
   const config = loadConfig();
-  return config.setupComplete && !!config.geminiApiKey;
+  return config.setupComplete && !!config.geminiApiKey && hasTrackingIdentity(config);
 }
 
 export function getGeminiApiKey(): string {
   return loadConfig().geminiApiKey;
+}
+
+export function hasTrackingIdentity(config: ModalDesktopConfig): boolean {
+  return config.watchUserId.trim().length > 0 && config.watchUserName.trim().length > 0;
+}
+
+export function getWatchUserId(): string {
+  return loadConfig().watchUserId;
+}
+
+export function getWatchUserName(): string {
+  return loadConfig().watchUserName;
 }
 
 export function getConfigDir(): string {
