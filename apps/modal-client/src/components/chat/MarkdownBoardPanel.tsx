@@ -24,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { runtimeConfig } from "@/lib/runtime-config";
 import { useToolAvailabilityStore } from "@/lib/toolcall/tool-availability";
 import { EditableMarkdownContent } from "./EditableMarkdownContent";
 
@@ -97,10 +98,12 @@ export function MarkdownBoardPanel({
   const setBankingEnabled = useToolAvailabilityStore(
     (state) => state.setBankingEnabled,
   );
+  const bankingConfigured = runtimeConfig.BANKING_CONFIGURED;
+  const bankingToolsEnabled = bankingConfigured && bankingEnabled;
 
   const bankingToggleLabel = isApplyingBankingToggle
     ? "Updating..."
-    : bankingEnabled
+    : bankingToolsEnabled
       ? "Banking Tools On"
       : "Banking Tools Off";
 
@@ -259,31 +262,33 @@ export function MarkdownBoardPanel({
                 Network Console
               </TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  disabled={isApplyingBankingToggle}
-                  aria-label={bankingToggleLabel}
-                  onClick={() => setBankingEnabled(!bankingEnabled)}
-                  className={
-                    bankingEnabled
-                      ? "inline-flex size-11 items-center justify-center rounded-full border border-emerald-700 bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-70"
-                      : "inline-flex size-11 items-center justify-center rounded-full border border-zinc-200 bg-white/90 text-zinc-500 shadow-sm transition hover:border-zinc-300 hover:bg-white hover:text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:cursor-not-allowed disabled:opacity-70"
-                  }
-                >
-                  <img
-                    src="/icons/bank.svg"
-                    alt=""
-                    aria-hidden="true"
-                    className="size-6 object-contain"
-                  />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={8}>
-                {bankingToggleLabel}
-              </TooltipContent>
-            </Tooltip>
+            {bankingConfigured ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={isApplyingBankingToggle}
+                    aria-label={bankingToggleLabel}
+                    onClick={() => setBankingEnabled(!bankingEnabled)}
+                    className={
+                      bankingToolsEnabled
+                        ? "inline-flex size-11 items-center justify-center rounded-full border border-emerald-700 bg-emerald-600 text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-70"
+                        : "inline-flex size-11 items-center justify-center rounded-full border border-zinc-200 bg-white/90 text-zinc-500 shadow-sm transition hover:border-zinc-300 hover:bg-white hover:text-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:cursor-not-allowed disabled:opacity-70"
+                    }
+                  >
+                    <img
+                      src="/icons/bank.svg"
+                      alt=""
+                      aria-hidden="true"
+                      className="size-6 object-contain"
+                    />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={8}>
+                  {bankingToggleLabel}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
           </div>
         </div>
 

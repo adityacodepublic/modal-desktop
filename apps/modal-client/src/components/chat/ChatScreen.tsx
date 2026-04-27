@@ -10,6 +10,7 @@ import { useChatStore } from "@/lib/chat/store";
 import type { ChatMessage } from "@/lib/chat/store";
 import type { ParsedRenderSpec } from "@/lib/json-render/chat-renderer";
 import { ChatSpecRenderer } from "@/lib/json-render/chat-runtime-renderer";
+import { runtimeConfig } from "@/lib/runtime-config";
 import {
   getFunctionDeclarations,
   getFunctionMap,
@@ -207,18 +208,20 @@ export function ChatScreen({ showToolCalls }: ChatScreenProps) {
   const bankingEnabled = useToolAvailabilityStore(
     (state) => state.bankingEnabled,
   );
+  const bankingToolsEnabled =
+    runtimeConfig.BANKING_CONFIGURED && bankingEnabled;
   const setApplyingBankingToggle = useToolAvailabilityStore(
     (state) => state.setApplyingBankingToggle,
   );
   const functionDeclarations = useMemo(
-    () => getFunctionDeclarations({ bankingEnabled }),
-    [bankingEnabled],
+    () => getFunctionDeclarations({ bankingEnabled: bankingToolsEnabled }),
+    [bankingToolsEnabled],
   );
   const functionMap = useMemo(
-    () => getFunctionMap({ bankingEnabled }),
-    [bankingEnabled],
+    () => getFunctionMap({ bankingEnabled: bankingToolsEnabled }),
+    [bankingToolsEnabled],
   );
-  const previousBankingEnabledRef = useRef(bankingEnabled);
+  const previousBankingEnabledRef = useRef(bankingToolsEnabled);
   const hasMountedRef = useRef(false);
   const reconnectTargetRef = useRef<boolean | null>(null);
   const reconnectInFlightRef = useRef(false);
@@ -254,7 +257,7 @@ export function ChatScreen({ showToolCalls }: ChatScreenProps) {
       declaration: functionDeclarations.find(
         (item) => item.name === "render_ui",
       ),
-      bankingEnabled,
+      bankingEnabled: bankingToolsEnabled,
     });
 
     setModel(MODEL_NAME);
@@ -279,34 +282,34 @@ You are a voice-first document and financial assistant.
       },
       tools: [{ functionDeclarations }],
     });
-  }, [bankingEnabled, functionDeclarations, setConfig, setModel]);
+  }, [bankingToolsEnabled, functionDeclarations, setConfig, setModel]);
 
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
-      previousBankingEnabledRef.current = bankingEnabled;
+      previousBankingEnabledRef.current = bankingToolsEnabled;
       return;
     }
 
-    if (previousBankingEnabledRef.current === bankingEnabled) {
+    if (previousBankingEnabledRef.current === bankingToolsEnabled) {
       return;
     }
 
-    previousBankingEnabledRef.current = bankingEnabled;
+    previousBankingEnabledRef.current = bankingToolsEnabled;
 
     if (!connected) {
       reconnectTargetRef.current = null;
       setApplyingBankingToggle(false);
       return;
     }
-    reconnectTargetRef.current = bankingEnabled;
+    reconnectTargetRef.current = bankingToolsEnabled;
     setApplyingBankingToggle(true);
-  }, [bankingEnabled, connected, setApplyingBankingToggle]);
+  }, [bankingToolsEnabled, connected, setApplyingBankingToggle]);
 
   useEffect(() => {
     if (
       reconnectInFlightRef.current ||
-      reconnectTargetRef.current !== bankingEnabled ||
+      reconnectTargetRef.current !== bankingToolsEnabled ||
       !configMatchesCurrentDeclarations
     ) {
       return;
@@ -339,7 +342,7 @@ You are a voice-first document and financial assistant.
       cancelled = true;
     };
   }, [
-    bankingEnabled,
+    bankingToolsEnabled,
     configMatchesCurrentDeclarations,
     connect,
     disconnect,

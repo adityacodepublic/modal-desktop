@@ -60,4 +60,7 @@ export const runtimeConfig = {
       "http://127.0.0.1:39200",
     );
   },
+  get BANKING_CONFIGURED(): boolean {
+    return Boolean(this.HOST_URL.trim() && this.SUPABASE_ANON_KEY.trim());
+  },
 } as const;
