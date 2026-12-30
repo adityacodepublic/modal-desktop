@@ -20,7 +20,7 @@ import { AltairChart } from "./AltairChart";
 import { ChatRenderErrorBoundary } from "./ChatRenderErrorBoundary";
 import { AttachmentProgressCircle } from "./AttachmentProgressCircle";
 
-const MODEL_NAME = "models/gemini-3.1-flash-live-preview";
+const MODEL_NAME = "gemini-4-live";
 
 function extractText(content: LiveServerContent): string {
   const parts = content.modelTurn?.parts ?? [];

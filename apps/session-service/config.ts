@@ -15,6 +15,7 @@ export interface SessionServiceRuntimeOptions {
   identityPath?: string;
   opencodeHost?: string;
   opencodePort?: number;
+  opencodeBaseUrl?: string;
 }
 
 export interface SessionServiceRuntimeConfig {
@@ -27,6 +28,7 @@ export interface SessionServiceRuntimeConfig {
   opencodeHost: string;
   opencodePort: number;
   opencodeBaseUrl: string;
+  manageOpencodeProcess: boolean;
 }
 
 export function resolveRuntimeConfig(
@@ -52,6 +54,13 @@ export function resolveRuntimeConfig(
   const nodeName = options.nodeName || process.env.NODE_NAME || `node-${Bun.env.USER || "local"}`;
   const opencodeHost = options.opencodeHost || DEFAULT_OPENCODE_HOST;
   const opencodePort = Number(options.opencodePort || DEFAULT_OPENCODE_PORT);
+  const explicitBaseUrl = (
+    options.opencodeBaseUrl ||
+    process.env.OPENCODE_BASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
 
   return {
     apiPort,
@@ -62,6 +71,7 @@ export function resolveRuntimeConfig(
     identityPath,
     opencodeHost,
     opencodePort,
-    opencodeBaseUrl: `http://${opencodeHost}:${opencodePort}`,
+    opencodeBaseUrl: explicitBaseUrl || `http://${opencodeHost}:${opencodePort}`,
+    manageOpencodeProcess: !explicitBaseUrl,
   };
 }

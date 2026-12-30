@@ -207,19 +207,6 @@ async function main(): Promise<void> {
   const geminiKey = getGeminiApiKey();
   const servicePaths = getSessionServiceRuntimePaths();
 
-  const sessionServiceStartup = startSessionService({
-    projectRoot: servicePaths.projectRoot,
-    chatsDir: servicePaths.chatsDir,
-    identityPath: servicePaths.identityPath,
-    relayBaseUrl: RELAY_BASE_URL,
-    extraEnv: {
-      GEMINI_API_KEY: geminiKey,
-      RELAY_BASE_URL,
-    },
-  }).catch((err) => {
-    console.warn("[desktop-shell] session-service start failed (continuing):", err);
-  });
-
   const openChamberStartup = startOpenChamber({
     GEMINI_API_KEY: geminiKey,
   }).catch((err) => {
@@ -229,10 +216,6 @@ async function main(): Promise<void> {
   const [appServerUrl, openChamberReady] = await Promise.all([
     startAppServer(),
     waitForOpenChamber(OPENCHAMBER_URL),
-    sessionServiceStartup,
-  ]).then(([resolvedAppServerUrl, resolvedOpenChamberReady]) => [
-    resolvedAppServerUrl,
-    resolvedOpenChamberReady,
   ]);
 
   if (!openChamberReady) {
@@ -242,6 +225,23 @@ async function main(): Promise<void> {
   }
 
   void openChamberStartup;
+
+  // Reuse OpenChamber's authenticated OpenCode v2 API proxy so voice-started
+  // sessions appear live in the OpenChamber pane without a duplicate server.
+  await startSessionService({
+    projectRoot: servicePaths.projectRoot,
+    chatsDir: servicePaths.chatsDir,
+    identityPath: servicePaths.identityPath,
+    relayBaseUrl: RELAY_BASE_URL,
+    opencodeBaseUrl: OPENCHAMBER_URL,
+    extraEnv: {
+      GEMINI_API_KEY: geminiKey,
+      RELAY_BASE_URL,
+      OPENCODE_BASE_URL: OPENCHAMBER_URL,
+    },
+  }).catch((err) => {
+    console.warn("[desktop-shell] session-service start failed (continuing):", err);
+  });
 
   const url = `${appServerUrl}/`;
   console.log(`[desktop-shell] using local app server: ${url}`);

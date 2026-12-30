@@ -14,10 +14,38 @@ async function ensureDir(path: string): Promise<void> {
   await mkdir(path, { recursive: true });
 }
 
-function extractMessageText(session: ExportedSession): string {
+function extractMessageText(raw: unknown): string {
   const chunks: string[] = [];
 
-  for (const message of session.messages || []) {
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    // OpenCode v2: { data: [{ type, content: [{ type: "text"|"tool", ... }] }] }
+    const v2Messages = Array.isArray(obj.data) ? obj.data : Array.isArray(raw) ? raw : null;
+    if (v2Messages) {
+      // v2 returns newest-first; reverse so transcript reads chronologically.
+      for (const message of [...v2Messages].reverse()) {
+        if (!message || typeof message !== "object") continue;
+        const msg = message as Record<string, unknown>;
+        const content = Array.isArray(msg.content) ? msg.content : [];
+        for (const block of content) {
+          if (!block || typeof block !== "object") continue;
+          const b = block as Record<string, unknown>;
+          if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
+            chunks.push(b.text.trim());
+          } else if (b.type === "tool" && typeof b.name === "string") {
+            const state = (b.state as Record<string, unknown> | undefined) || {};
+            const status = typeof state.status === "string" ? state.status : "unknown";
+            const title = typeof state.title === "string" ? state.title : b.name;
+            chunks.push(`## Tool: ${b.name}\n**Description:** ${title}\n**Status:** ${status}`);
+          }
+        }
+      }
+      return chunks.filter(Boolean).join("\n\n").trim();
+    }
+  }
+
+  const session = raw as ExportedSession;
+  for (const message of session?.messages || []) {
     for (const part of message.parts || []) {
       if (part.type === "text" && part.text) {
         chunks.push(part.text.trim());
@@ -37,7 +65,8 @@ function extractMessageText(session: ExportedSession): string {
 export class SessionExporter {
   constructor(
     private readonly projectRoot: string,
-    private readonly chatsDir: string
+    private readonly chatsDir: string,
+    private readonly opencodeBaseUrl: string = "http://127.0.0.1:39200"
   ) {}
 
   private sessionDir(sessionId: string): string {
@@ -45,9 +74,7 @@ export class SessionExporter {
   }
 
   async exportSession(sessionId: string, status: SessionLifecycle, title: string): Promise<string> {
-    const url = `http://127.0.0.1:4096/session/${encodeURIComponent(
-      sessionId
-    )}?directory=${encodeURIComponent(this.projectRoot)}`;
+    const url = `${this.opencodeBaseUrl}/api/session/${encodeURIComponent(sessionId)}/message?limit=50`;
     const response = await fetch(url);
     const raw = await response.text();
 
@@ -55,9 +82,10 @@ export class SessionExporter {
       throw new Error(raw || `session fetch failed with status ${response.status}`);
     }
 
-    const parsed = (raw ? JSON.parse(raw) : {}) as ExportedSession;
+    const parsed = raw ? JSON.parse(raw) : {};
     const markdown = extractMessageText(parsed);
-    const created = parsed?.info?.time?.created ?? Date.now();
+    const created =
+      (parsed as { info?: { time?: { created?: number } } })?.info?.time?.created ?? Date.now();
     const dayKey = toDayKey(created);
     const safeTitle =
       (title || basename(sessionId)).replace(/[\\/:*?"<>|]/g, "-").trim() || "Untitled";

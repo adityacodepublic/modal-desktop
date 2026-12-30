@@ -63,7 +63,7 @@ export type CaptureSnapshotResponse =
 export async function startSession(
   prompt: string,
   sessionId?: string,
-  model: string = "github-copilot/gpt-5.3-codex",
+  model?: string,
   clientId?: string,
 ): Promise<StartSessionResponse> {
   const body: StartSessionRequest = { prompt };
@@ -73,7 +73,9 @@ export async function startSession(
   if (clientId) {
     body.clientId = clientId;
   }
-  body.model = model;
+  if (model?.trim()) {
+    body.model = model.trim();
+  }
 
   const response = await fetch(`${SESSION_API_BASE}/session/start`, {
     method: "POST",

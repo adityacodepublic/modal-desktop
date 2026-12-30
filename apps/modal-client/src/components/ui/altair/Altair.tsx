@@ -33,7 +33,7 @@ function AltairComponent() {
   const { client, setConfig, setModel } = useLiveAPIContext();
 
   useEffect(() => {
-    setModel("models/gemini-3.1-flash-live-preview");
+    setModel("gemini-4-live");
 
     setConfig({
       responseModalities: [Modality.AUDIO],

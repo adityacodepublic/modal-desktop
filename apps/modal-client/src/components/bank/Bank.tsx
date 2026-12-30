@@ -39,7 +39,7 @@ function BankDetailsComponent() {
   const { client, setConfig, setModel } = useLiveAPIContext();
 
   useEffect(() => {
-    setModel("models/gemini-3.1-flash-live-preview");
+    setModel("gemini-4-live");
     // mcpclient.connect(serverParams);
     setConfig({
       responseModalities: [Modality.AUDIO],

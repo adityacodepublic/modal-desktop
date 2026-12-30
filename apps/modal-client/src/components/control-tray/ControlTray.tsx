@@ -67,6 +67,7 @@ export type ControlTrayProps = {
   onCameraStarted?: (source: "user" | "agent_snapshot") => void;
   onCameraStopped?: () => void;
   onSnapshotGlow?: () => void;
+  hidden?: boolean;
 };
 
 export type ControlTrayHandle = {
@@ -134,6 +135,7 @@ const ControlTray = forwardRef<ControlTrayHandle, ControlTrayProps>(
       onCameraStopped = () => {},
       supportsVideo,
       onSnapshotGlow,
+      hidden = false,
     },
     ref,
   ) => {
@@ -926,7 +928,13 @@ const ControlTray = forwardRef<ControlTrayHandle, ControlTrayProps>(
       };
 
     return (
-      <section className="absolute -translate-x-2/4 translate-y-0 flex flex-col justify-end items-center gap-1 w-[95%] md:w-full pb-[16px] left-2/4 bottom-0">
+      <section
+        aria-hidden={hidden || undefined}
+        className={cn(
+          "absolute -translate-x-2/4 translate-y-0 flex flex-col justify-end items-center gap-1 w-[95%] md:w-full pb-[16px] left-2/4 bottom-0",
+          hidden && "hidden pointer-events-none",
+        )}
+      >
         <canvas style={{ display: "none" }} ref={renderCanvasRef} />
 
         {children}

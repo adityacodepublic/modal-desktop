@@ -32,7 +32,7 @@ export function useLiveAPI(options: LiveClientOptions): UseLiveAPIResults {
   const lastOutputVolumeUIUpdateRef = useRef(0);
 
   const [model, setModel] = useState<string>(
-    "models/gemini-3.1-flash-live-preview",
+    "gemini-4-live",
   );
   const [config, setConfig] = useState<LiveConnectConfig>({});
   const [connected, setConnected] = useState(false);

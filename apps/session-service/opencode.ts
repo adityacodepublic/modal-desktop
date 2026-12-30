@@ -10,6 +10,18 @@ async function sleep(ms: number): Promise<void> {
 
 async function isHealthy(baseUrl: string): Promise<boolean> {
   try {
+    const infoRes = await fetch(`${baseUrl}/api/info`);
+    if (infoRes.ok) {
+      return true;
+    }
+  } catch {}
+  try {
+    const healthRes = await fetch(`${baseUrl}/health`);
+    if (healthRes.ok) {
+      return true;
+    }
+  } catch {}
+  try {
     const response = await fetch(`${baseUrl}/global/health`);
     return response.ok;
   } catch {
@@ -66,8 +78,22 @@ function startOpencodeProcess(config: SessionServiceRuntimeConfig): void {
 
 export async function ensureOpencodeServer(config: SessionServiceRuntimeConfig): Promise<void> {
   if (await isHealthy(config.opencodeBaseUrl)) {
-    console.log("[api-v3] Connected to existing OpenCode server");
+    console.log(`[api-v3] Connected to existing OpenCode API at ${config.opencodeBaseUrl}`);
     return;
+  }
+
+  if (!config.manageOpencodeProcess) {
+    console.log(
+      `[api-v3] Waiting for external OpenCode API at ${config.opencodeBaseUrl}...`
+    );
+    for (let attempt = 0; attempt < 180; attempt += 1) {
+      await sleep(250);
+      if (await isHealthy(config.opencodeBaseUrl)) {
+        console.log(`[api-v3] Connected to OpenCode API at ${config.opencodeBaseUrl}`);
+        return;
+      }
+    }
+    throw new Error(`Failed to connect to external OpenCode API at ${config.opencodeBaseUrl}`);
   }
 
   console.log(

@@ -119,7 +119,7 @@ export class GenAILiveClient extends EventEmitter<LiveClientEventTypes> {
     return new GoogleGenAI({
       ...baseOptions,
       apiKey,
-      apiVersion: baseOptions.apiVersion ?? "v1alpha",
+      apiVersion: baseOptions.apiVersion ?? "v1beta",
     });
   }
 

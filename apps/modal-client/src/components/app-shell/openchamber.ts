@@ -29,7 +29,9 @@ export function buildOpenChamberPreloadScript(baseUrl: string): string {
 
   const installShellFlags = () => {
     try {
-      window.__OPENCHAMBER_ELECTRON__ = { runtime: "electron" };
+      // Do not spoof window.__OPENCHAMBER_ELECTRON__ — @openchamber/web 2.x
+      // treats it as the real Electron shell and blocks forever behind its
+      // splash overlay waiting for an injected desktop boot outcome.
       window.__OPENCHAMBER_LOCAL_ORIGIN__ = ${JSON.stringify(localOrigin)};
     } catch {}
   };
@@ -96,19 +98,9 @@ export function buildOpenChamberPreloadScript(baseUrl: string): string {
   };
 
   const patchRuntimeApis = (value) => {
-    if (!value || typeof value !== "object") {
-      return value;
-    }
-
-    const candidate = value;
-    if (candidate.runtime && typeof candidate.runtime === "object") {
-      candidate.runtime.isDesktop = true;
-      if (candidate.runtime.platform === "web") {
-        candidate.runtime.platform = "desktop";
-      }
-    }
-
-    return candidate;
+    // Keep OpenChamber's real web runtime flags intact — spoofing desktop/electron
+    // in @openchamber/web 2.x triggers missing native Electron APIs and splash deadlocks.
+    return value;
   };
 
   installShellFlags();

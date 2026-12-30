@@ -133,16 +133,15 @@ function App() {
             Shift + Scroll to open board
           </div>
 
-          {activePaneIndex !== 0 ? (
-            <ControlTray
-              videoRef={videoRef}
-              supportsVideo={true}
-              onVideoStreamChange={handleVideoStreamChange}
-              onCameraStarted={handleCameraStarted}
-              onCameraStopped={handleCameraStopped}
-              onSnapshotGlow={triggerSnapshotGlow}
-            />
-          ) : null}
+          <ControlTray
+            hidden={activePaneIndex === 0}
+            videoRef={videoRef}
+            supportsVideo={true}
+            onVideoStreamChange={handleVideoStreamChange}
+            onCameraStarted={handleCameraStarted}
+            onCameraStopped={handleCameraStopped}
+            onSnapshotGlow={triggerSnapshotGlow}
+          />
         </div>
       </LiveAPIProvider>
     </div>

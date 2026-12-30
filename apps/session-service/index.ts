@@ -39,7 +39,11 @@ export async function startSessionServiceServer(
 
   const relayClient = new RelayClient(config.relayBaseUrl, registeredIdentity);
   const client = createClient(config);
-  const exporter = new SessionExporter(config.projectRoot, config.chatsDir);
+  const exporter = new SessionExporter(
+    config.projectRoot,
+    config.chatsDir,
+    config.opencodeBaseUrl
+  );
   const service = new SessionService(
     client,
     exporter,

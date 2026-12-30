@@ -60,11 +60,19 @@ function unwrap<T>(result: any): T {
   return (result?.data || result) as T;
 }
 
-function toModel(model?: string): { providerID: string; modelID: string } | undefined {
-  if (!model) return undefined;
-  const [providerID, modelID] = model.includes("/") ? model.split("/", 2) : ["", model];
-  if (!modelID) return undefined;
-  return { providerID, modelID };
+function toModel(model?: string): { providerID: string; id: string } | undefined {
+  if (!model?.trim()) return undefined;
+  const trimmed = model.trim();
+  const [providerID, id] = trimmed.includes("/") ? trimmed.split("/", 2) : ["", trimmed];
+  if (!id) return undefined;
+  return { providerID, id };
+}
+
+function unwrapData<T>(parsed: unknown): T {
+  if (parsed && typeof parsed === "object" && "data" in parsed) {
+    return (parsed as { data: T }).data;
+  }
+  return parsed as T;
 }
 
 function withDirectory(path: string, projectRoot: string): string {
@@ -74,31 +82,38 @@ function withDirectory(path: string, projectRoot: string): string {
 
 async function fetchOpencodeJSON<T>(
   opencodeBaseUrl: string,
-  projectRoot: string,
-  path: string
+  path: string,
+  init?: RequestInit
 ): Promise<T> {
-  const response = await fetch(`${opencodeBaseUrl}${withDirectory(path, projectRoot)}`);
+  const response = await fetch(`${opencodeBaseUrl}${path}`, init);
   const text = await response.text();
   if (!response.ok) {
     throw new Error(text || `${path} failed with status ${response.status}`);
   }
-  return text ? (JSON.parse(text) as T) : ({} as T);
+  if (!text) return {} as T;
+  const trimmed = text.trimStart();
+  if (trimmed.startsWith("<")) {
+    throw new Error(
+      `OpenCode API at ${opencodeBaseUrl}${path} returned HTML instead of JSON (expected OpenCode v2 /api endpoint)`
+    );
+  }
+  return unwrapData<T>(JSON.parse(text));
 }
 
-async function getSessionStatusMap(
-  opencodeBaseUrl: string,
-  projectRoot: string
-): Promise<SessionStatusMap> {
-  return fetchOpencodeJSON<SessionStatusMap>(opencodeBaseUrl, projectRoot, "/session/status");
+async function getSessionStatusMap(opencodeBaseUrl: string): Promise<SessionStatusMap> {
+  const data = await fetchOpencodeJSON<unknown>(opencodeBaseUrl, "/api/session/active");
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return {};
+  }
+  return data as SessionStatusMap;
 }
 
 async function getSessionDetails(
   opencodeBaseUrl: string,
-  projectRoot: string,
   sessionID: string
 ): Promise<SessionDetails | null> {
   const response = await fetch(
-    `${opencodeBaseUrl}${withDirectory(`/session/${encodeURIComponent(sessionID)}`, projectRoot)}`
+    `${opencodeBaseUrl}/api/session/${encodeURIComponent(sessionID)}`
   );
 
   if (response.status === 404) {
@@ -110,7 +125,7 @@ async function getSessionDetails(
     throw new Error(text || `session lookup failed with status ${response.status}`);
   }
 
-  const parsed = text ? (JSON.parse(text) as SessionDetails) : null;
+  const parsed = text ? unwrapData<SessionDetails>(JSON.parse(text)) : null;
   if (!parsed?.id) return null;
   return {
     id: parsed.id,
@@ -120,8 +135,11 @@ async function getSessionDetails(
 }
 
 function mapToLifecycle(statusMap: SessionStatusMap, sessionID: string): SessionLifecycle {
-  const stateType = statusMap[sessionID]?.type;
-  return stateType === "busy" || stateType === "retry" ? "running" : "finished";
+  const entry = statusMap[sessionID];
+  if (!entry) return "finished";
+  const stateType = typeof entry === "object" ? entry.type : undefined;
+  if (stateType === "idle") return "finished";
+  return "running";
 }
 
 function stripToolBlocks(markdown: string): string {
@@ -154,36 +172,56 @@ function stripToolBlocks(markdown: string): string {
     .replace(/\n+$/, "");
 }
 
+async function switchSessionModelIfValid(
+  opencodeBaseUrl: string,
+  sessionID: string,
+  model?: { providerID: string; id: string }
+): Promise<void> {
+  if (!model || !model.providerID || !model.id) return;
+  try {
+    const response = await fetch(
+      `${opencodeBaseUrl}/api/session/${encodeURIComponent(sessionID)}/model`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model }),
+      }
+    );
+    if (!response.ok) {
+      const text = await response.text();
+      console.warn(
+        `[api-v3] Ignoring unavailable model ${model.providerID}/${model.id} for ${sessionID}: ${response.status} ${text.slice(0, 160)}`
+      );
+    }
+  } catch (err) {
+    console.warn(
+      `[api-v3] Failed to switch model for ${sessionID}:`,
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+}
+
 async function sendPromptAsyncRequest(options: {
   opencodeBaseUrl: string;
-  projectRoot: string;
   sessionID: string;
   prompt: string;
-  model?: { providerID: string; modelID: string };
 }): Promise<void> {
-  const payload: Record<string, unknown> = {
-    parts: [{ type: "text", text: options.prompt }],
-  };
-  if (options.model) payload.model = options.model;
-
-  const url = `${options.opencodeBaseUrl}${withDirectory(
-    `/session/${encodeURIComponent(options.sessionID)}/prompt_async`
-  , options.projectRoot)}`;
+  const url = `${options.opencodeBaseUrl}/api/session/${encodeURIComponent(options.sessionID)}/prompt`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ text: options.prompt }),
   });
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `prompt_async failed with status ${response.status}`);
+    throw new Error(text || `prompt failed with status ${response.status}`);
   }
 }
 
 export class SessionService {
   constructor(
-    private readonly client: any,
+    private readonly _client: any,
     private readonly exporter: SessionExporter,
     private readonly projectRoot: string,
     private readonly opencodeBaseUrl: string
@@ -195,16 +233,12 @@ export class SessionService {
       return { success: false, error: "prompt is required" };
     }
 
-    const statusMap = await getSessionStatusMap(this.opencodeBaseUrl, this.projectRoot);
+    const statusMap = await getSessionStatusMap(this.opencodeBaseUrl);
     let targetSessionId = "";
     let title = "Untitled";
 
     if (input.sessionId) {
-      const existing = await getSessionDetails(
-        this.opencodeBaseUrl,
-        this.projectRoot,
-        input.sessionId
-      );
+      const existing = await getSessionDetails(this.opencodeBaseUrl, input.sessionId);
       if (!existing) {
         return { success: false, error: "Session not found" };
       }
@@ -214,27 +248,37 @@ export class SessionService {
       targetSessionId = existing.id;
       title = existing.title;
     } else {
-      const created = unwrap<any>(await this.client.session.create({ directory: this.projectRoot }));
-      targetSessionId = String(created.id || "");
-      title = String(created.title || "Untitled");
+      const created = await fetchOpencodeJSON<{ id?: string; title?: string }>(
+        this.opencodeBaseUrl,
+        "/api/session",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            location: { directory: this.projectRoot },
+          }),
+        }
+      );
+      targetSessionId = String(created?.id || "");
+      title = String(created?.title || "Untitled");
     }
 
     if (!targetSessionId) {
       return { success: false, error: "Failed to resolve session ID" };
     }
 
+    await switchSessionModelIfValid(this.opencodeBaseUrl, targetSessionId, toModel(input.model));
+
     void (async () => {
       try {
         await sendPromptAsyncRequest({
           opencodeBaseUrl: this.opencodeBaseUrl,
-          projectRoot: this.projectRoot,
           sessionID: targetSessionId,
-          model: toModel(input.model),
           prompt,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`[api-v3] prompt_async failed for ${targetSessionId}: ${message}`);
+        console.error(`[api-v3] prompt failed for ${targetSessionId}: ${message}`);
       }
     })();
 
@@ -249,32 +293,19 @@ export class SessionService {
   async listLocalSessions(numberOfDaysBefore = 0): Promise<SessionSummary[]> {
     const safeDays = normalizeNumberOfDaysBefore(numberOfDaysBefore);
     const [rawSessions, statusMap] = await Promise.all([
-      fetchOpencodeJSON<Array<{ id: string; title?: string }>>(
+      fetchOpencodeJSON<Array<{ id: string; title?: string; time?: { created?: number } }>>(
         this.opencodeBaseUrl,
-        this.projectRoot,
-        "/session"
+        withDirectory("/api/session?limit=50", this.projectRoot)
       ),
-      getSessionStatusMap(this.opencodeBaseUrl, this.projectRoot),
+      getSessionStatusMap(this.opencodeBaseUrl),
     ]);
 
-    const details = await Promise.all(
-      rawSessions.map(session =>
-        getSessionDetails(this.opencodeBaseUrl, this.projectRoot, session.id)
-      )
-    );
-    const allowedSessionIds = new Set(
-      details
-        .filter((detail): detail is SessionDetails => !!detail)
-        .filter(detail =>
-          typeof detail.createdAt === "number"
-            ? isWithinRecentDays(detail.createdAt, safeDays)
-            : true
-        )
-        .map(detail => detail.id)
-    );
-
-    return rawSessions
-      .filter(session => allowedSessionIds.has(session.id))
+    const sessions = Array.isArray(rawSessions) ? rawSessions : [];
+    return sessions
+      .filter(session => {
+        const createdAt = extractCreatedAt(session);
+        return typeof createdAt === "number" ? isWithinRecentDays(createdAt, safeDays) : true;
+      })
       .map(session => ({
         id: session.id,
         title: session.title || "Untitled",
@@ -283,7 +314,7 @@ export class SessionService {
   }
 
   async hasLocalSession(sessionId: string): Promise<boolean> {
-    const session = await getSessionDetails(this.opencodeBaseUrl, this.projectRoot, sessionId);
+    const session = await getSessionDetails(this.opencodeBaseUrl, sessionId);
     return !!session;
   }
 
@@ -297,12 +328,12 @@ export class SessionService {
       }
     | { success: false; error: string }
   > {
-    const session = await getSessionDetails(this.opencodeBaseUrl, this.projectRoot, sessionId);
+    const session = await getSessionDetails(this.opencodeBaseUrl, sessionId);
     if (!session) {
       return { success: false, error: "Session not found" };
     }
 
-    const statusMap = await getSessionStatusMap(this.opencodeBaseUrl, this.projectRoot);
+    const statusMap = await getSessionStatusMap(this.opencodeBaseUrl);
     const status = mapToLifecycle(statusMap, session.id);
     await this.exporter.exportSession(session.id, status, session.title);
     const latestContent = stripToolBlocks(await this.exporter.readLatestTail(session.id, 1200));
