@@ -124,11 +124,11 @@ export async function installBun(): Promise<void> {
 
 /** Install the global npm packages via bun. */
 export async function installGlobalPackages(): Promise<void> {
-  console.log("[setup] Installing global packages: opencode-ai, @openchamber/web ...");
+  console.log("[setup] Installing global packages: @opencode/cli, @openchamber/web ...");
   const code = await execCommand("bun", [
     "install",
     "-g",
-    "opencode-ai",
+    "@opencode/cli",
     "@openchamber/web",
   ]);
 

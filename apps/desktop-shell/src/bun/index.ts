@@ -312,22 +312,32 @@ async function main(): Promise<void> {
 
   win.on("close", () => {
     console.log("[desktop-shell] main window closed");
+    void shutdownAndExit(0);
   });
 }
 
-Electrobun.events.on("before-quit", async () => {
+let isShuttingDown = false;
+async function shutdownServices(): Promise<void> {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
   console.log("[desktop-shell] shutting down...");
-
   await stopTrackedWatchSession();
-
   try {
     await stopOpenChamber();
   } catch (err) {
     console.warn("[desktop-shell] openchamber stop error:", err);
   }
-
   await stopSessionService();
   await stopAppServer();
+}
+
+async function shutdownAndExit(code: number): Promise<void> {
+  await shutdownServices();
+  process.exit(code);
+}
+
+Electrobun.events.on("before-quit", async () => {
+  await shutdownServices();
 });
 
 import { spawnSync } from "node:child_process";
