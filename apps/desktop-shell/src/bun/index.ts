@@ -330,12 +330,37 @@ Electrobun.events.on("before-quit", async () => {
   await stopAppServer();
 });
 
+import { spawnSync } from "node:child_process";
+
+function showFatalErrorDialog(error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  if (process.platform === "win32") {
+    try {
+      spawnSync(
+        "powershell",
+        [
+          "-NoProfile",
+          "-Command",
+          "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show($env:OPENMODAL_FATAL_MSG, 'Openmodal failed to start', 'OK', 'Error') | Out-Null",
+        ],
+        {
+          env: { ...process.env, OPENMODAL_FATAL_MSG: message },
+          windowsHide: true,
+          timeout: 60_000,
+        },
+      );
+    } catch {}
+  }
+}
+
 main().catch((error) => {
   void (async () => {
     console.error("[desktop-shell] fatal error", error);
     await stopTrackedWatchSession();
+    await stopOpenChamber();
     await stopAppServer();
     await stopSessionService();
+    showFatalErrorDialog(error);
     process.exit(1);
   })();
 });
