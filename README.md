@@ -12,6 +12,7 @@ I built this to run voice-driven workflows and local coding/browser agent sessio
 | `apps/modal-client` | **React 19**, **Vite**, **Tailwind CSS**, **`@google/genai`**, **`@json-render/*`**, **MCP SDK** | Live voice/video AI interface with generative UI components |
 | `apps/session-service` | **Bun**, **`@opencode-ai/sdk`**, **Puppeteer**, **Tesseract.js**, **docx / exceljs** | Local session orchestration, browser automation, OCR, and document tooling (port `3458`) |
 | `apps/session-relay` | **Cloudflare Workers**, **Durable Objects**, **Wrangler** | Edge relay (`NetworkHub` SQLite-backed Durable Object) routing worker requests (port `8787`) |
+| `apps/watch-users` | **Cloudflare Workers**, **Hono**, **Cloudflare KV**, **Wrangler** | Lightweight session usage tracking worker (copy `wrangler.example.jsonc` → `wrangler.jsonc`) |
 
 ## Quick start
 
