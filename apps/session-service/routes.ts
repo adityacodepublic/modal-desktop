@@ -212,6 +212,8 @@ export function buildApp(options: {
     }
   });
 
+  app.get("/health", c => c.json({ ok: true }));
+
   app.get("/sessions", async c => {
     try {
       const parsedDays = parseNumberOfDaysBefore(c.req.query("numberOfDaysBefore"));
@@ -220,7 +222,15 @@ export function buildApp(options: {
       }
 
       const numberOfDaysBefore = parsedDays.value;
-      const yourSessions = await options.service.listLocalSessions(numberOfDaysBefore);
+      let yourSessions: SessionSummary[] = [];
+      try {
+        yourSessions = await options.service.listLocalSessions(numberOfDaysBefore);
+      } catch (err) {
+        console.warn(
+          "[api-v3] listLocalSessions failed (likely OpenCode v1/v2 API mismatch):",
+          err instanceof Error ? err.message : String(err)
+        );
+      }
       const response: Record<string, SessionSummary[]> = { your: yourSessions };
       const usedKeys = new Set<string>(["your"]);
 

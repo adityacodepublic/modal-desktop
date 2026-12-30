@@ -216,6 +216,8 @@ async function main(): Promise<void> {
       GEMINI_API_KEY: geminiKey,
       RELAY_BASE_URL,
     },
+  }).catch((err) => {
+    console.warn("[desktop-shell] session-service start failed (continuing):", err);
   });
 
   const openChamberStartup = startOpenChamber({

@@ -13,7 +13,7 @@ async function waitForServiceReady(): Promise<void> {
 
   while (Date.now() - startedAt < SERVICE_READY_TIMEOUT_MS) {
     try {
-      const response = await fetch(`${SESSION_SERVICE_BASE_URL}/sessions`);
+      const response = await fetch(`${SESSION_SERVICE_BASE_URL}/health`);
       if (response.ok) {
         return;
       }
